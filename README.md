@@ -36,7 +36,10 @@ précédente est remplacée).
    n'est pas modifié.
 2. Choisir un fichier CNIG Friches (CSV ou GeoJSON). Chaque ligne est contrôlée et affichée
    OK ou KO avec ses erreurs ; les lignes KO sont écartées de l'envoi. Deux encadrés résument le
-   contrôle, chacun seulement s'il a des sites : les sites KO, puis les sites OK. L'infobulle du champ
+   contrôle, chacun seulement s'il a des sites : les sites KO, puis les sites OK. Les parcelles
+   (`unite_fonciere_refcad`) se lisent au format du standard (`a|b`) comme à celui des exports
+   Cartofriches du Cerema (`{a,b}`, `['a', 'b']`) ; un site sans parcelle est KO, le standard le
+   permet mais Mutafriches en a besoin. L'infobulle du champ
    propose **Télécharger un modèle de fichier vide** : les 51 colonnes du standard, sans aucune
    ligne, à remplir avec vos sites. Envoyé tel quel, il est refusé (« aucun site »).
    Pour un essai, utiliser `tests/donnees/friches-cnig-montereau.csv` (28 sites) ou
