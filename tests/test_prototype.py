@@ -1,4 +1,5 @@
 import csv
+import json
 import unittest
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from mutafriches.core.attributaire import (
     profil_ecart,
     synthese,
 )
-from mutafriches.core.cnig import lire_cnig
+from mutafriches.core.cnig import MESSAGE_SANS_PARCELLE, lire_cnig, parcelles_depuis_refcad
 
 
 class TestCnig(unittest.TestCase):
@@ -35,7 +36,7 @@ class TestCnig(unittest.TestCase):
         self.assertEqual(erreurs[7], ["site_nom vide"])
         self.assertIn("comm_insee", erreurs[8][0])
         self.assertEqual(erreurs[9], ["geompoint vide"])
-        self.assertEqual(erreurs[10], ["unite_fonciere_refcad vide"])
+        self.assertEqual(erreurs[10], [MESSAGE_SANS_PARCELLE])
 
     def _modele_avec(self, nom: str, **valeurs: str) -> Path:
         """Le modèle vide, complété d'une ligne : ce que fait l'utilisateur dans son tableur."""
@@ -89,6 +90,48 @@ class TestCnig(unittest.TestCase):
         self.assertTrue(lecture.valide)
         self.assertEqual([s.ligne for s in lecture.sites_ko], [3])
         self.assertEqual(len(lecture.sites_ko[0].erreurs), 5)
+
+    def test_listes_de_parcelles_du_cerema(self) -> None:
+        # Formes relevées dans le fichier national et l'API Cartofriches, à côté de celle du standard
+        deux = ["72334000AB0071", "72334000AB0072"]
+        for refcad, attendu in (
+            ("72334000AB0071|72334000AB0072", deux),
+            ("{72334000AB0071,72334000AB0072}", deux),
+            ("['72334000AB0071', '72334000AB0072']", deux),
+            ('["72334000AB0071", "72334000AB0072"]', deux),
+            ("72334000AB0071 ; 72334000AB0072", deux),
+            ("{72334000AC0064}", ["72334000AC0064"]),
+            ("{}", []),
+            ("NA", []),
+            ("", []),
+        ):
+            with self.subTest(refcad=refcad):
+                self.assertEqual(parcelles_depuis_refcad(refcad), attendu)
+
+    def test_geojson_listes_et_parcelles_absentes(self) -> None:
+        def entite(site_id: str, refcad: object) -> dict[str, object]:
+            proprietes = {"site_id": site_id, "site_nom": site_id, "comm_insee": "72334"}
+            return {
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [-0.12, 48.18]},
+                "properties": proprietes | {"unite_fonciere_refcad": refcad},
+            }
+
+        entites = [
+            entite("accolades", "{72334000AB0071,72334000AB0072}"),
+            entite("tableau", ["72334000AB0071", "72334000AB0072"]),
+            entite("nul", None),
+            entite("separateur", "72334000AB0071/72334000AB0072"),
+        ]
+        chemin = Path(RACINE) / "dist" / "test-cnig-cerema.geojson"
+        chemin.parent.mkdir(exist_ok=True)
+        chemin.write_text(json.dumps({"type": "FeatureCollection", "features": entites}), encoding="utf-8")
+        lecture = lire_cnig(chemin)
+        self.assertEqual([s.site_id for s in lecture.sites_ok], ["accolades", "tableau"])
+        self.assertTrue(all(len(s.parcelles) == 2 for s in lecture.sites_ok))
+        nul, separateur = lecture.sites_ko
+        self.assertEqual(nul.erreurs, [MESSAGE_SANS_PARCELLE])
+        self.assertIn("séparées par |", separateur.erreurs[0])
 
     def test_format_inconnu(self) -> None:
         lecture = lire_cnig(Path("sites.xlsx"))

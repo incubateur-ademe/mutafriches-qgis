@@ -60,14 +60,22 @@ COLONNES_CNIG: tuple[str, ...] = (
     "geompoint",
     "geomsurf",
 )
-# Colonnes dont le standard impose le remplissage (§3.3) et dont le prototype a besoin
+# Colonnes dont l'extension a besoin : le standard laisse unite_fonciere_refcad facultatif, mais
+# l'API n'enrichit un site qu'à partir de ses parcelles
 COLONNES_OBLIGATOIRES: tuple[str, ...] = ("site_id", "site_nom", "comm_insee", "unite_fonciere_refcad", "geompoint")
 EXTENSIONS = (".csv", ".geojson", ".json")
 FORMAT_IDU = re.compile(r"^(?:\d{5}|2[AB]\d{3})[0-9A-Z]{3}[0-9A-Z]{2}\d{4}$")
 FORMAT_INSEE = re.compile(r"^(?:\d{5}|2[AB]\d{3})$")
 SEPARATEUR_VALEURS = "|"
+# Le standard sépare les parcelles par « | » ; les exports du Cerema (Cartofriches) écrivent
+# {a,b} ou ['a', 'b'] : mêmes tolérances que parserRefcad de l'API Mutafriches
+SEPARATEURS_PARCELLES = re.compile(r"[|,;]")
+ENVELOPPES_PARCELLES = "{}[]()'\" \t"
+# missingValues du schéma CNIG : une valeur absente, pas une parcelle
+VALEURS_MANQUANTES = ("", "na", "nan", "n/a")
 # Commune fictive des fichiers exemple d'avant la version 0.3 (le modèle est vide depuis) : jamais une vraie commune
 INSEE_EXEMPLE = "99999"
+MESSAGE_SANS_PARCELLE = "unite_fonciere_refcad vide : Mutafriches a besoin des parcelles du site pour l'analyser"
 MESSAGE_SITE_EXEMPLE = "site fictif d'un ancien fichier exemple : remplacez-le par l'un de vos sites"
 COLONNES_SAISIE = ("bati_etat", "bati_patrimoine", "bati_pollution", "sol_pollution_existe")
 # Miroir de CHAMPS_COMPLEMENTAIRES_REQUIS (shared-types) : les 9 critères manuels, tous obligatoires
@@ -148,6 +156,23 @@ class LectureCnig:
         return [p for p in self.problemes if p.bloquant]
 
 
+def parcelles_depuis_refcad(refcad: str) -> list[str]:
+    """Les parcelles d'une valeur de unite_fonciere_refcad, au format du standard ou du Cerema."""
+    if refcad.strip().lower() in VALEURS_MANQUANTES:
+        return []
+    morceaux = (m.strip(ENVELOPPES_PARCELLES) for m in SEPARATEURS_PARCELLES.split(refcad))
+    return [m for m in morceaux if m]
+
+
+def _texte_geojson(valeur: object) -> str:
+    if valeur is None:
+        return ""
+    # Un tableau JSON vaut une liste du standard, pas sa représentation Python
+    if isinstance(valeur, list):
+        return SEPARATEUR_VALEURS.join(_texte_geojson(v) for v in valeur)
+    return str(valeur)
+
+
 def _lignes_csv(chemin: Path) -> tuple[list[str], list[dict[str, str]]]:
     with chemin.open(encoding="utf-8-sig", newline="") as flux:
         extrait = flux.read(4096)
@@ -173,7 +198,7 @@ def _lignes_geojson(chemin: Path) -> tuple[list[str], list[dict[str, str]]]:
         for cle in proprietes:
             if cle not in colonnes:
                 colonnes.append(cle)
-        ligne = {k: ("" if v is None else str(v)) for k, v in proprietes.items()}
+        ligne = {k: _texte_geojson(v) for k, v in proprietes.items()}
         # Une géométrie GeoJSON vaut le geompoint obligatoire du CSV
         if entite.get("geometry") and "geompoint" not in ligne:
             ligne["geompoint"] = "GEOJSON"
@@ -224,8 +249,7 @@ def lire_cnig(chemin: Path) -> LectureCnig:
         site_id = ligne.get("site_id", "")
         nom = ligne.get("site_nom", "")
         insee = ligne.get("comm_insee", "")
-        refcad = ligne.get("unite_fonciere_refcad", "")
-        parcelles = [p.strip() for p in refcad.split(SEPARATEUR_VALEURS) if p.strip()]
+        parcelles = parcelles_depuis_refcad(ligne.get("unite_fonciere_refcad", ""))
         site = SiteCnig(site_id, nom, insee, parcelles, numero)
         site.valeurs = {c: ligne.get(c, "") for c in COLONNES_SAISIE}
         if not site_id:
@@ -239,11 +263,14 @@ def lire_cnig(chemin: Path) -> LectureCnig:
         if not FORMAT_INSEE.match(insee):
             site.erreurs.append(f"comm_insee « {insee} » invalide (5 caractères attendus)")
         if not parcelles:
-            site.erreurs.append("unite_fonciere_refcad vide")
+            site.erreurs.append(MESSAGE_SANS_PARCELLE)
         else:
             mal_formees = [p for p in parcelles if not FORMAT_IDU.match(p)]
             if mal_formees:
-                site.erreurs.append(f"parcelle « {mal_formees[0]} » mal formée (14 caractères, ex. 77305000AB0160)")
+                site.erreurs.append(
+                    f"parcelle « {mal_formees[0]} » mal formée (14 caractères, ex. 77305000AB0160 ; "
+                    "plusieurs parcelles séparées par |)"
+                )
         if not ligne.get("geompoint"):
             site.erreurs.append("geompoint vide")
         # Les sites fictifs des anciens fichiers exemple n'existent pas au cadastre

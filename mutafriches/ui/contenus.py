@@ -263,8 +263,10 @@ LIBELLE_STANDARD_CNIG = "standard CNIG"
 AIDE_FICHIER = (
     "Fichier CSV ou GeoJSON au standard CNIG Friches (v2023-12). Colonnes attendues : site_id, "
     "site_nom, comm_insee, unite_fonciere_refcad (parcelles de 14 caractères, séparées par |) et "
-    "geompoint, par exemple POINT(2.9555 48.3895). Le modèle vide porte les 51 colonnes du standard, "
-    "à remplir avec vos sites."
+    "geompoint, par exemple POINT(2.9555 48.3895). Les listes de parcelles des exports Cartofriches, "
+    "entre accolades et séparées par des virgules, sont lues telles quelles. Le standard laisse "
+    "unite_fonciere_refcad facultatif, mais Mutafriches a besoin des parcelles pour analyser un site. "
+    "Le modèle vide porte les 51 colonnes du standard, à remplir avec vos sites."
 )
 LIEN_MODELE_CNIG = "Télécharger un modèle de fichier vide"
 AIDE_ERREUR_CNIG = "Les sites KO sont écartés de l'analyse. Corrigez le fichier puis chargez-le de nouveau. Standard : schema.data.gouv.fr (cnigfr/schema-friches)."
