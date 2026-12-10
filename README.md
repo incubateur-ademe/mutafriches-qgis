@@ -34,7 +34,9 @@ précédente est remplacée).
    déclarée, ces informations ne sont plus modifiables dans l'extension. Sur un projet
    vide, un fond OpenStreetMap cadré sur la France est ajouté ; un projet qui a déjà des couches
    n'est pas modifié.
-2. Choisir un fichier CNIG Friches (CSV ou GeoJSON). Chaque ligne est contrôlée et affichée
+2. Choisir un fichier CNIG Friches (CSV ou GeoJSON). Le CSV peut être séparé par des virgules,
+   comme le standard, ou par des points-virgules, comme les exports QGIS et les tableurs en
+   français ; le séparateur est lu sur la ligne d'en-tête. Chaque ligne est contrôlée et affichée
    OK ou KO avec ses erreurs ; les lignes KO sont écartées de l'envoi. Deux encadrés résument le
    contrôle, chacun seulement s'il a des sites : les sites KO, puis les sites OK. Les parcelles
    (`unite_fonciere_refcad`) se lisent au format du standard (`a|b`) comme à celui des exports
