@@ -1,5 +1,5 @@
 [general]
-name=Mutafriches (maquette)
+name=Mutafriches
 qgisMinimumVersion=3.44
 qgisMaximumVersion=3.99
 description=Envoyer un inventaire CNIG et consulter la mutabilité des sites, par l'API Mutafriches ou en démonstration.
