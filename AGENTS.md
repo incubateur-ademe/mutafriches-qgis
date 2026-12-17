@@ -22,8 +22,9 @@ référence des valeurs, libellés et formes de réponse reproduits ici.
 
 ## Stack technique
 
-- **QGIS 3.44** (seule version testée : 3.44.14, macOS arm64), PyQGIS, **Qt 5.15 / PyQt 5.15**
-- **Python 3.12** embarqué par QGIS (aucune dépendance tierce)
+- **QGIS 3.40 à 4.x** (ADR-0007), PyQGIS, **Qt 5.15 / PyQt5 et Qt 6 / PyQt6**. Testée à la main :
+  3.44.14, macOS arm64 ; parcours automatisé : 3.40, 3.44 et 4.4 sous Linux
+- **Python embarqué par QGIS**, 3.12 à 3.14 selon le paquet (aucune dépendance tierce)
 - **Outillage de développement** : `uv`, Ruff, mypy (hors du Python de QGIS)
 - **Interface Qt native** (widgets + QSS), inspirée du DSFR : pas de QtWebEngine (cf. Gotchas)
 - **Outillage hors plugin** : Python 3 (générateur de terrain), TypeScript via le `tsx` de
@@ -95,8 +96,9 @@ from qgis.PyQt.QtWidgets import QPushButton
 label.setAlignment(Qt.AlignmentFlag.AlignLeft)
 ```
 
-Les énumérations qualifiées fonctionnent déjà sous PyQt5 5.15 : les utiliser partout. Cela ne
-vaut **pas** compatibilité Qt6 tant qu'elle n'a pas été testée.
+Les énumérations qualifiées fonctionnent sous PyQt5 5.15 comme sous PyQt6 : les utiliser partout.
+Le même code tourne sous Qt5 et Qt6 (ADR-0007). Là où l'API diverge, un repli explicite et
+commenté (`QFontDatabase` dans `ui/style.py`), jamais de test sur un numéro de version.
 
 ### 3. Pas d'emojis/icônes dans le code ni dans l'interface
 
@@ -161,6 +163,8 @@ Une ligne, le **pourquoi** et jamais le quoi. Pas de docstrings longues sauf sé
 ```bash
 ./scripts/valider.sh    # Tout d'un coup : format, lint, types, tests, ZIP et son contrôle
 ./scripts/e2e.sh        # Parcours complet dans une vraie session QGIS (profil isolé)
+./scripts/tests-docker.sh 3.40   # Tests unitaires dans une autre version de QGIS (image Docker)
+./scripts/e2e-docker.sh 4.4      # Parcours complet dans une vraie session de cette version
 ```
 
 `valider.sh` enchaîne `ruff format`, `ruff check --fix`, `mypy`, `scripts/tests.sh`,
@@ -177,8 +181,14 @@ Une ligne, le **pourquoi** et jamais le quoi. Pas de docstrings longues sauf sé
   critères manuels, libellés d'usage, niveaux de fiabilité) est comparée à sa source par
   `tests/test_miroirs.py`, ignoré si le dépôt voisin est absent. Ajouter un cas à ce test
   pour toute nouvelle constante recopiée.
-- **CI** (`.github/workflows/ci.yml`) : job qualité, et tests unitaires dans l'image Docker
-  `qgis/qgis:3.44`. L'E2E avec captures reste manuel (macOS, session graphique).
+- **CI** (`.github/workflows/ci.yml`) : job qualité, puis tests unitaires et parcours complet
+  dans les images Docker `qgis/qgis` 3.40, 3.44 et 4.4 (`tests-qgis.yml`). L'E2E avec captures
+  reste manuel (macOS, session graphique).
+- **Veille** (`.github/workflows/veille-qgis.yml`) : les mêmes tests chaque lundi sur les images
+  `ltr`, `stable` et `latest`, qui suivent les sorties de QGIS. Un échec se traite avant la
+  release suivante.
+- **Toute modification de `ui/`** se vérifie sous Qt5 et Qt6 par `e2e-docker.sh` : les tests
+  unitaires ne construisent pas le panneau.
 - Autres scripts : `./scripts/reinitialiser.sh` (accueil mémorisé, QGIS fermé),
   `./scripts/captures-tutoriel.sh` (captures du tutoriel web, contre le staging).
 
@@ -240,6 +250,23 @@ jamais en `--force`.
   est présent, moteur obsolète et retiré de Qt6 / QGIS 4.
 - D'où le choix d'une interface Qt native. Ne pas installer de paquet dans le Python de QGIS
   pour forcer WebEngine.
+
+### Plusieurs versions de QGIS (ADR-0007)
+
+- Hors des bornes de `metadata.txt`, QGIS liste l'extension mais ne la charge pas, sans message.
+  Ne relever `qgisMaximumVersion` qu'après un passage de la CI sur la version visée.
+- Pas d'API postérieure à QGIS 3.40 ni de syntaxe postérieure à Python 3.12 : le plancher de la
+  CI les refuserait.
+- `QFontDatabase` ne s'instancie plus sous Qt6 (méthodes statiques). `QAction` s'importe de
+  `qgis.PyQt.QtWidgets` sous les deux Qt : QGIS le réexporte, aucun repli à écrire.
+- Une erreur Python dans une session lancée avec `--code` ouvre une fenêtre modale qui fige
+  QGIS : `e2e-docker.sh` borne l'attente et laisse `ecran-fige.png` dans `dist/e2e-docker/`.
+- Réglages du profil : `QGIS/QGIS3.ini` ou `QGIS/QGIS4.ini` sous Linux, selon la version
+  majeure ; `qgis.org/QGIS3.ini` sous macOS.
+- Images `qgis/qgis` : `ltr` et `stable` suivent les versions publiées, `latest` est la version
+  de développement. Publiées pour amd64 seulement, donc émulées sur un Mac Apple Silicon.
+- Un passage dans Docker est un test sous Linux : ne jamais le présenter comme un test sous
+  Windows ou macOS.
 
 ### Lancer le Python de QGIS hors de l'application (macOS)
 
