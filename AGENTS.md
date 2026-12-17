@@ -183,7 +183,8 @@ Une ligne, le **pourquoi** et jamais le quoi. Pas de docstrings longues sauf sé
   pour toute nouvelle constante recopiée.
 - **CI** (`.github/workflows/ci.yml`) : job qualité, puis tests unitaires et parcours complet
   dans les images Docker `qgis/qgis` 3.40, 3.44 et 4.4 (`tests-qgis.yml`). L'E2E avec captures
-  reste manuel (macOS, session graphique).
+  reste manuel (macOS, session graphique). Elle tourne sur les PR vers `main` et sur `main` :
+  une branche poussée sans PR n'est pas testée.
 - **Veille** (`.github/workflows/veille-qgis.yml`) : les mêmes tests chaque lundi sur les images
   `ltr`, `stable` et `latest`, qui suivent les sorties de QGIS. Un échec se traite avant la
   release suivante.
