@@ -12,7 +12,7 @@ est discuté et tranché avant d'être codé, puis coché ici.
   - [x] GeoPackage
   - [x] Excel (`.xlsx`) et LibreOffice (`.ods`)
 - [x] Renommer « Mutafriches (maquette) » dans la liste des extensions
-- [ ] Voir s'il est possible de confirmer que le plugin est installé, par un message ou autre
+- [x] Voir s'il est possible de confirmer que le plugin est installé, par un message ou autre
 - [ ] Afficher dans l'explication qu'on peut glisser-déposer le fichier
 - [x] Gérer les versions anciennes de QGIS
   - [x] 3.40 à 3.44 (et 4.x)
@@ -48,7 +48,7 @@ est discuté et tranché avant d'être codé, puis coché ici.
   `ltr`, `stable` et `latest`. La CI ne se lance plus en double sur les branches (PR 28).
   - Reste à faire : première exécution de la veille à constater, test à la main sous Windows
     (3.40 du partenaire) et sous QGIS 4, Python du paquet macOS de la 3.40 à vérifier.
-- **GeoPackage, Excel et LibreOffice** : fait sur la branche `feat/formats-fichiers` (ADR-0008).
+- **GeoPackage, Excel et LibreOffice** : fusionné (PR 29, ADR-0008).
   Tranché le 2026-12-17 : `.xlsx` et `.ods` (pas l'ancien `.xls`), feuille ou couche choisie
   automatiquement et annoncée, zéro du code INSEE rétabli (quand les parcelles du site sont bien
   dans ce département : `7730` pour `77305` reste une erreur). S'y ajoute la lecture des CSV
@@ -58,3 +58,10 @@ est discuté et tranché avant d'être codé, puis coché ici.
   - Constat hors périmètre : le GeoPackage national de Cartofriches compte 36 170 sites. Il se
     lit en quelques secondes, mais son analyse site par site prendrait une quinzaine d'heures.
     Point à ouvrir à part si le cas se présente.
+- **Confirmation d'installation** : fait sur la branche `feat/confirmer-installation`. Tranché
+  le 2026-12-17 : le panneau s'ouvre de lui-même et un message le confirme dans la barre de
+  QGIS, à chaque installation (mise à jour et même version réinstallée comprises), jamais à un
+  simple redémarrage. Pas de fenêtre de confirmation. Au passage, l'accueil n'est plus coupé à
+  droite dans un panneau étroit (écran de portable).
+  - Reste à faire : essai à la main sous Windows ; tutoriel web à aligner dans le dépôt
+    Mutafriches (il dit encore de cliquer sur le bouton pour ouvrir le panneau).
