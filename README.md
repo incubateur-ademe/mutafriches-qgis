@@ -1,12 +1,12 @@
 # mutafriches-qgis
 
-Extension QGIS de [Mutafriches](https://mutafriches.beta.gouv.fr) — **maquette locale non
-publiée**.
+Extension QGIS de [Mutafriches](https://mutafriches.beta.gouv.fr), distribuée en ZIP, hors du
+dépôt officiel des extensions QGIS.
 
 Prototype V0 (ADR-0002) : l'utilisateur se présente, envoie son inventaire de sites au
 **standard CNIG Friches**, et reçoit une table attributaire de mutabilité, une table de
 qualification, une carte symbolisée par usage et un tableau de bord territorial dans le
-panneau. Objectif : captures d'écran.
+panneau.
 
 > **Production seule.** Chaque site est enrichi puis évalué par l'API Mutafriches de production
 > (ADR-0003), au nom de la structure déclarée à l'accueil. L'extension n'a ni démonstration, ni
