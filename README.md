@@ -23,14 +23,19 @@ sous QGIS 3.40, 3.44 et 4.4, sous Linux.
 2. Dans QGIS : **Extensions › Installer/Gérer les extensions › Installer depuis un ZIP**,
    choisir le fichier, puis **Installer l'extension**. Accepter l'avertissement sur les
    extensions non vérifiées (extension locale).
-3. Un bouton **Mutafriches** apparaît dans une barre d'outils dédiée.
+3. Le panneau **Mutafriches** s'ouvre de lui-même à droite, et un message vert le confirme en
+   haut de la carte (« Extension installée (version x.y.z) : panneau ouvert à droite. »),
+   jusqu'à ce qu'on le ferme. Un bouton **Mutafriches**, dans une barre d'outils dédiée, rouvre
+   le panneau.
 
 Pour mettre à jour : reconstruire le ZIP et le réinstaller par le même écran (la version
-précédente est remplacée).
+précédente est remplacée). Chaque installation se confirme de la même façon, même version
+réinstallée comprise ; un simple redémarrage de QGIS ne rouvre rien.
 
 ## Tester en 3 minutes
 
-1. Ouvrir le panneau **Mutafriches** : il demande de déclarer sa structure (nom, type, domaine, prénom,
+1. Le panneau **Mutafriches**, ouvert à l'installation (sinon, par son bouton), demande de
+   déclarer sa structure (nom, type, domaine, prénom,
    nom et e-mail, obligatoires, une fois), avec une case décochée par défaut, elle aussi
    obligatoire, pour accepter d'être contacté (retours d'expérience, évolutions du service). Une fois la structure
    déclarée, ces informations ne sont plus modifiables dans l'extension. Sur un projet
