@@ -91,6 +91,34 @@ class TestCnig(unittest.TestCase):
         self.assertEqual([s.ligne for s in lecture.sites_ko], [3])
         self.assertEqual(len(lecture.sites_ko[0].erreurs), 5)
 
+    def test_point_virgule_et_geometries_wkt(self) -> None:
+        # Export QGIS : la détection du séparateur échouait quand son extrait coupait une ligne en deux
+        polygone = "Polygon ((" + ", ".join(f"437{i:03d}.6571712077 6715084.3808866795" for i in range(40)) + "))"
+        lignes = ["site_id;geom_surf;site_nom;comm_insee;unite_fonciere_refcad;geompoint"] + [
+            f"49267_000{i};{polygone};Site {i};49267;49267000ZB0056, 49267000ZB0057;Point (437678.48 6715060.05)"
+            for i in range(5)
+        ]
+        chemin = Path(RACINE) / "dist" / "test-cnig-point-virgule.csv"
+        chemin.parent.mkdir(exist_ok=True)
+        chemin.write_text("\r\n".join(lignes) + "\r\n", encoding="utf-8-sig")
+        lecture = lire_cnig(chemin)
+        self.assertTrue(lecture.valide, [p.message for p in lecture.problemes])
+        self.assertEqual(len(lecture.sites_ok), 5)
+        self.assertEqual(lecture.sites_ok[0].parcelles, ["49267000ZB0056", "49267000ZB0057"])
+
+    def test_valeur_contenant_le_separateur_sans_guillemets(self) -> None:
+        chemin = Path(RACINE) / "dist" / "test-cnig-valeur-en-trop.csv"
+        chemin.parent.mkdir(exist_ok=True)
+        chemin.write_text(
+            "site_id;site_nom;comm_insee;unite_fonciere_refcad;geompoint\n"
+            "A;Site A;77305;77305000AB0160;POINT(48 2)\n"
+            "B;Site B;77305;77305000AB0160;77305000AB0161;POINT(48 2)\n",
+            encoding="utf-8",
+        )
+        lecture = lire_cnig(chemin)
+        self.assertFalse(lecture.valide)
+        self.assertIn("ligne 3", lecture.bloquants[0].message)
+
     def test_listes_de_parcelles_du_cerema(self) -> None:
         # Formes relevées dans le fichier national et l'API Cartofriches, à côté de celle du standard
         deux = ["72334000AB0071", "72334000AB0072"]

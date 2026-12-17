@@ -64,6 +64,8 @@ COLONNES_CNIG: tuple[str, ...] = (
 # l'API n'enrichit un site qu'à partir de ses parcelles
 COLONNES_OBLIGATOIRES: tuple[str, ...] = ("site_id", "site_nom", "comm_insee", "unite_fonciere_refcad", "geompoint")
 EXTENSIONS = (".csv", ".geojson", ".json")
+# Virgule du standard (choisie à égalité), point-virgule des tableurs et exports QGIS français, tabulation
+SEPARATEURS_CSV = ",;\t"
 FORMAT_IDU = re.compile(r"^(?:\d{5}|2[AB]\d{3})[0-9A-Z]{3}[0-9A-Z]{2}\d{4}$")
 FORMAT_INSEE = re.compile(r"^(?:\d{5}|2[AB]\d{3})$")
 SEPARATEUR_VALEURS = "|"
@@ -175,15 +177,22 @@ def _texte_geojson(valeur: object) -> str:
 
 def _lignes_csv(chemin: Path) -> tuple[list[str], list[dict[str, str]]]:
     with chemin.open(encoding="utf-8-sig", newline="") as flux:
-        extrait = flux.read(4096)
+        # L'en-tête seul : csv.Sniffer échoue quand son extrait coupe une longue ligne (géométries WKT)
+        separateur = max(SEPARATEURS_CSV, key=flux.readline().count)
         flux.seek(0)
-        try:
-            dialecte = csv.Sniffer().sniff(extrait, delimiters=",;\t")
-        except csv.Error:
-            dialecte = csv.excel
-        lecteur = csv.DictReader(flux, dialect=dialecte)
-        lignes = [{(k or "").strip(): (v or "").strip() for k, v in ligne.items()} for ligne in lecteur]
-        return [c.strip() for c in lecteur.fieldnames or []], lignes
+        lecteur = csv.DictReader(flux, delimiter=separateur)
+        colonnes = [c.strip() for c in lecteur.fieldnames or []]
+        lignes = []
+        for ligne in lecteur:
+            # Valeurs sans colonne : décalées, elles fausseraient le site au lieu d'être signalées
+            en_trop = ligne.pop(None, None)
+            if en_trop is not None:
+                raise ValueError(
+                    f"ligne {lecteur.line_num} : {len(colonnes) + len(en_trop)} valeurs pour {len(colonnes)} "
+                    "colonnes. Une valeur contient sans doute le séparateur de colonnes sans être entre guillemets."
+                )
+            lignes.append({k.strip(): (v or "").strip() for k, v in ligne.items()})
+        return colonnes, lignes
 
 
 def _lignes_geojson(chemin: Path) -> tuple[list[str], list[dict[str, str]]]:
