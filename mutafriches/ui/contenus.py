@@ -260,10 +260,17 @@ INTRO_IMPORT = (
     "sites et calculera leur mutabilité sur 7 usages de reconversion."
 )
 LIBELLE_STANDARD_CNIG = "standard CNIG"
+LIBELLE_FICHIER = "Fichier de sites"
+# Sous le libellé, sur une ligne qui se replie : le panneau reste utilisable étroit
+FORMATS_FICHIER = "CSV, Excel (.xlsx), LibreOffice (.ods), GeoPackage ou GeoJSON."
 AIDE_FICHIER = (
-    "Fichier CSV ou GeoJSON au standard CNIG Friches (v2023-12). Colonnes attendues : site_id, "
+    "Fichier au standard CNIG Friches (v2023-12) : CSV, classeur Excel (.xlsx) ou LibreOffice (.ods), "
+    "GeoPackage ou GeoJSON. Colonnes attendues : site_id, "
     "site_nom, comm_insee, unite_fonciere_refcad (parcelles de 14 caractères, séparées par |) et "
-    "geompoint, par exemple POINT(2.9555 48.3895). Les listes de parcelles des exports Cartofriches, "
+    "geompoint, par exemple POINT(2.9555 48.3895). Dans un GeoPackage ou un GeoJSON, la géométrie "
+    "du site remplace geompoint. Dans un classeur, les noms de colonnes sont sur la première ligne ; "
+    "s'il compte plusieurs feuilles, la première qui porte ces colonnes est lue, de même pour les "
+    "couches d'un GeoPackage. Les listes de parcelles des exports Cartofriches, "
     "entre accolades et séparées par des virgules, sont lues telles quelles. Le standard laisse "
     "unite_fonciere_refcad facultatif, mais Mutafriches a besoin des parcelles pour analyser un site. "
     "Le modèle vide porte les 51 colonnes du standard, à remplir avec vos sites."

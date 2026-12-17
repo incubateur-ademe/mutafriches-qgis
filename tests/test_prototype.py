@@ -161,10 +161,10 @@ class TestCnig(unittest.TestCase):
         self.assertEqual(nul.erreurs, [MESSAGE_SANS_PARCELLE])
         self.assertIn("séparées par |", separateur.erreurs[0])
 
-    def test_format_inconnu(self) -> None:
-        lecture = lire_cnig(Path("sites.xlsx"))
+    def test_fichier_introuvable(self) -> None:
+        lecture = lire_cnig(Path("sites-absents.csv"))
         self.assertFalse(lecture.valide)
-        self.assertEqual(len(lecture.problemes), 1)
+        self.assertEqual([p.message for p in lecture.problemes], ["Fichier introuvable."])
 
 
 class TestAttributaire(unittest.TestCase):

@@ -7,7 +7,8 @@ cadastrales, puis consulter son potentiel de mutabilité pour sept usages et l'i
 fiabilité associé, directement dans QGIS.
 
 **Phase actuelle : analyse réelle sur l'API de production, seule API interrogée (ADR-0003, ADR-0006).**
-L'utilisateur se présente, envoie un inventaire au **standard CNIG Friches**, et reçoit deux
+L'utilisateur se présente, envoie un inventaire au **standard CNIG Friches** (CSV, classeur
+`.xlsx` ou `.ods`, GeoPackage ou GeoJSON, ADR-0008), et reçoit deux
 couches attributaires (mutabilité, qualification), une carte symbolisée par usage et un tableau
 de bord territorial dans le panneau. En mode réel, chaque site est enrichi puis évalué par l'API
 (`POST /enrichissement`, `POST /evaluation/calculer`), site par site, avec le domaine de la
@@ -41,6 +42,7 @@ mutafriches/                 # Le plugin (nom du dossier = identifiant du plugin
 │   ├── referentiel.py       # Champs, valeurs, libellés, badges (miroir de shared-types et apps/ui)
 │   ├── recapitulatif.py     # Récapitulatif, détail d'usage, valeurs des étapes (miroir des builders web)
 │   ├── cnig.py              # Lecture et contrôle d'un fichier CNIG Friches (51 colonnes)
+│   ├── lecture_ogr.py       # Feuilles d'un classeur, couches d'un GeoPackage, par le fournisseur OGR de QGIS
 │   ├── reglages.py          # Réglages déclarés dans l'arbre de QGIS, adresse d'API de test (variable d'environnement)
 │   ├── client_api.py        # Appels réels : enrichissement puis calcul, site par site
 │   ├── declaration.py       # Déclaration de la structure au registre des intégrateurs (ADR-0005)
@@ -328,6 +330,29 @@ jamais en `--force`.
 - Les réglages s'écrivent dans le profil courant : un test qui en change un doit le remettre en
   état (`entree.remove()`). Une adresse d'API locale se pose dans `os.environ`, jamais dans un
   réglage, et se retire en fin de test.
+
+### Classeurs et GeoPackage (ADR-0008)
+
+- Lus par le fournisseur OGR de QGIS (`core/lecture_ogr.py`) : ne jamais ajouter `openpyxl`,
+  `pandas` ni aucune autre dépendance. `.xls` reste refusé.
+- GDAL ne reconnaît pas l'en-tête d'une feuille tout en texte (colonnes `Field1`, `Field2`…), et
+  son option `HEADERS=FORCE` n'est pas suivie dans un classeur à plusieurs feuilles : l'en-tête
+  se reconnaît dans le code (`COLONNE_SANS_NOM`), ne pas revenir à l'option.
+- Une valeur nulle arrive en `NULL` de QGIS, pas en `None` (`str()` donnerait « NULL ») :
+  passer par `QgsVariantUtils.isNull`.
+- Une entité écrite sans géométrie se relit avec `hasGeometry()` vrai et une géométrie vide :
+  tester `geometry().isEmpty()`.
+- Après la lecture d'un GeoPackage, le fournisseur OGR garde une connexion que Qt ferme par une
+  destruction différée. Sans boucle d'événements (tests), elle reste ouverte : `tests/_qgis.py`
+  vide ces destructions en quittant, sinon l'interpréteur plante à la sortie sous Qt6 (code
+  139) après des tests pourtant réussis.
+- Fichiers d'essai écrits par QGIS au moment du test (`tests/_fichiers.py`, dans
+  `dist/test-formats/`) : aucun binaire au dépôt. `QgsVectorFileWriter` n'écrit pas de feuille
+  pour une couche sans entité.
+- Le libellé du champ de fichier ne se replie pas (aide accolée) : il reste court, les formats
+  sont sur la ligne du dessous.
+- Un passage sur un fichier écrit par GDAL ou `openpyxl` n'est pas un test sur un classeur
+  enregistré par Excel ou LibreOffice : ne pas le présenter ainsi.
 
 ### Fond de carte et cadrage
 
