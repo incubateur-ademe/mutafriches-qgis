@@ -1,10 +1,13 @@
 """Lecture et contrôle d'un fichier de sites au standard CNIG Friches (v2023-12 rev. 2025-12)."""
 
 import csv
+import io
 import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from . import lecture_ogr
 
 # Miroir de COLONNES_FRICHE_CNIG (packages/shared-types/src/cnig), TableSchema v1.0.6
 COLONNES_CNIG: tuple[str, ...] = (
@@ -63,11 +66,23 @@ COLONNES_CNIG: tuple[str, ...] = (
 # Colonnes dont l'extension a besoin : le standard laisse unite_fonciere_refcad facultatif, mais
 # l'API n'enrichit un site qu'à partir de ses parcelles
 COLONNES_OBLIGATOIRES: tuple[str, ...] = ("site_id", "site_nom", "comm_insee", "unite_fonciere_refcad", "geompoint")
-EXTENSIONS = (".csv", ".geojson", ".json")
+EXTENSIONS = (".csv", *lecture_ogr.EXTENSIONS, ".geojson", ".json")
+MESSAGE_FORMAT = (
+    "Format non pris en charge : CSV, classeur (.xlsx ou .ods), GeoPackage ou GeoJSON attendu (standard CNIG Friches)."
+)
+MESSAGE_XLS = "Ancien format Excel (.xls) non pris en charge : enregistrez le classeur au format .xlsx."
+# Excel enregistre ses CSV dans l'encodage de Windows, pas en UTF-8
+ENCODAGE_EXCEL = "cp1252"
 # Virgule du standard (choisie à égalité), point-virgule des tableurs et exports QGIS français, tabulation
 SEPARATEURS_CSV = ",;\t"
 FORMAT_IDU = re.compile(r"^(?:\d{5}|2[AB]\d{3})[0-9A-Z]{3}[0-9A-Z]{2}\d{4}$")
 FORMAT_INSEE = re.compile(r"^(?:\d{5}|2[AB]\d{3})$")
+# Un tableur lit 01004 comme le nombre 1004 : un code à 4 chiffres peut avoir perdu son zéro initial
+INSEE_SANS_ZERO = re.compile(r"^\d{4}$")
+# Clé ajoutée par GeoPackage et gardée par les exports de QGIS : hors standard, sans intérêt à signaler
+COLONNES_TECHNIQUES = ("fid",)
+# Tient lieu de geompoint : seule la présence d'une géométrie compte, pas sa valeur
+GEOMETRIE = "GEOMETRIE"
 SEPARATEUR_VALEURS = "|"
 # Le standard sépare les parcelles par « | » ; les exports du Cerema (Cartofriches) écrivent
 # {a,b} ou ['a', 'b'] : mêmes tolérances que parserRefcad de l'API Mutafriches
@@ -166,17 +181,37 @@ def parcelles_depuis_refcad(refcad: str) -> list[str]:
     return [m for m in morceaux if m]
 
 
-def _texte_geojson(valeur: object) -> str:
+@dataclass
+class _Contenu:
+    colonnes: list[str]
+    # Numéro de ligne dans le fichier et valeurs par colonne
+    lignes: list[tuple[int, dict[str, str]]]
+    # Feuille ou couche retenue, nommée seulement quand le fichier en compte plusieurs
+    remarque: str = ""
+    precision: str = ""
+    # Ce qu'il faut vérifier quand aucune colonne attendue n'a été trouvée
+    conseil: str = ""
+
+
+def _texte(valeur: object) -> str:
     if valeur is None:
         return ""
-    # Un tableau JSON vaut une liste du standard, pas sa représentation Python
+    # Un tableau vaut une liste du standard, pas sa représentation Python
     if isinstance(valeur, list):
-        return SEPARATEUR_VALEURS.join(_texte_geojson(v) for v in valeur)
-    return str(valeur)
+        return SEPARATEUR_VALEURS.join(_texte(v) for v in valeur)
+    # Un code écrit comme un nombre réel (77305.0) reste un code
+    if isinstance(valeur, float) and valeur.is_integer():
+        return str(int(valeur))
+    return str(valeur).strip()
 
 
 def _lignes_csv(chemin: Path) -> tuple[list[str], list[dict[str, str]]]:
-    with chemin.open(encoding="utf-8-sig", newline="") as flux:
+    octets = chemin.read_bytes()
+    try:
+        contenu = octets.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        contenu = octets.decode(ENCODAGE_EXCEL)
+    with io.StringIO(contenu, newline="") as flux:
         # L'en-tête seul : csv.Sniffer échoue quand son extrait coupe une longue ligne (géométries WKT)
         separateur = max(SEPARATEURS_CSV, key=flux.readline().count)
         flux.seek(0)
@@ -207,14 +242,67 @@ def _lignes_geojson(chemin: Path) -> tuple[list[str], list[dict[str, str]]]:
         for cle in proprietes:
             if cle not in colonnes:
                 colonnes.append(cle)
-        ligne = {k: _texte_geojson(v) for k, v in proprietes.items()}
+        ligne = {k: _texte(v) for k, v in proprietes.items()}
         # Une géométrie GeoJSON vaut le geompoint obligatoire du CSV
         if entite.get("geometry") and "geompoint" not in ligne:
-            ligne["geompoint"] = "GEOJSON"
+            ligne["geompoint"] = GEOMETRIE
             if "geompoint" not in colonnes:
                 colonnes.append("geompoint")
         lignes.append(ligne)
     return colonnes, lignes
+
+
+def _insee(valeur: str, parcelles: list[str]) -> str:
+    """Le code commune, zéro initial rétabli quand un tableur l'a lu comme un nombre."""
+    # Les parcelles tranchent : sans elles, 7730 saisi pour 77305 deviendrait une commune de l'Ardèche
+    if INSEE_SANS_ZERO.match(valeur) and any(p.startswith("0" + valeur[0]) for p in parcelles):
+        return "0" + valeur
+    return valeur
+
+
+def _colonnes_ogr(table: lecture_ogr.Table) -> list[str]:
+    # La géométrie d'une couche vaut le geompoint obligatoire du CSV
+    if table.spatiale and "geompoint" not in table.colonnes:
+        return [*table.colonnes, "geompoint"]
+    return table.colonnes
+
+
+def _contenu_ogr(chemin: Path) -> _Contenu:
+    classeur = chemin.suffix.lower() in lecture_ogr.EXTENSIONS_CLASSEUR
+    feuille, fichier = ("feuille", "le classeur") if classeur else ("couche", "le GeoPackage")
+    tables = lecture_ogr.tables(chemin)
+    if not tables:
+        raise ValueError(f"QGIS n'y trouve aucune {feuille}.")
+
+    def manquantes(table: lecture_ogr.Table) -> int:
+        colonnes = _colonnes_ogr(table)
+        return sum(c not in colonnes for c in COLONNES_OBLIGATOIRES)
+
+    # La première table complète ; à défaut la plus proche, pour dire ce qui lui manque
+    table = min(tables, key=manquantes)
+    contenu = _Contenu(_colonnes_ogr(table), [])
+    if classeur:
+        contenu.conseil = " Les noms de colonnes sont attendus sur la première ligne de la feuille."
+    if len(tables) > 1:
+        contenu.remarque = f"{feuille.capitalize()} lue : « {table.nom} » ({fichier} en compte {len(tables)})."
+        contenu.precision = f" ({feuille} « {table.nom} », la plus complète des {len(tables)})"
+    if manquantes(table):
+        return contenu
+    for ligne in table.lignes():
+        valeurs = {colonne: _texte(valeur) for colonne, valeur in ligne.valeurs.items()}
+        if ligne.geometrie and not valeurs.get("geompoint"):
+            valeurs["geompoint"] = GEOMETRIE
+        contenu.lignes.append((ligne.numero, valeurs))
+    return contenu
+
+
+def _contenu(chemin: Path) -> _Contenu:
+    suffixe = chemin.suffix.lower()
+    if suffixe in lecture_ogr.EXTENSIONS:
+        return _contenu_ogr(chemin)
+    colonnes, lignes = _lignes_csv(chemin) if suffixe == ".csv" else _lignes_geojson(chemin)
+    # L'en-tête occupe la ligne 1
+    return _Contenu(colonnes, list(enumerate(lignes, start=2)))
 
 
 def lire_cnig(chemin: Path) -> LectureCnig:
@@ -222,22 +310,29 @@ def lire_cnig(chemin: Path) -> LectureCnig:
     if not chemin.exists():
         lecture.problemes.append(Probleme(0, "Fichier introuvable."))
         return lecture
-    if chemin.suffix.lower() not in EXTENSIONS:
-        lecture.problemes.append(
-            Probleme(0, "Format non pris en charge : CSV ou GeoJSON attendu (standard CNIG Friches).")
-        )
+    suffixe = chemin.suffix.lower()
+    if suffixe not in EXTENSIONS:
+        lecture.problemes.append(Probleme(0, MESSAGE_XLS if suffixe == ".xls" else MESSAGE_FORMAT))
         return lecture
     try:
-        colonnes, lignes = _lignes_csv(chemin) if chemin.suffix.lower() == ".csv" else _lignes_geojson(chemin)
+        contenu = _contenu(chemin)
     except (UnicodeDecodeError, ValueError, json.JSONDecodeError) as erreur:
         lecture.problemes.append(Probleme(0, f"Fichier illisible : {erreur}"))
         return lecture
+    colonnes, lignes = contenu.colonnes, contenu.lignes
     lecture.colonnes = colonnes
     manquantes = [c for c in COLONNES_OBLIGATOIRES if c not in colonnes]
     if manquantes:
-        lecture.problemes.append(Probleme(0, "Colonnes obligatoires absentes : " + ", ".join(manquantes) + "."))
+        message = "Colonnes obligatoires absentes : " + ", ".join(manquantes) + contenu.precision + "."
+        if len(manquantes) == len(COLONNES_OBLIGATOIRES):
+            message += contenu.conseil
+        lecture.problemes.append(Probleme(0, message))
         return lecture
-    inconnues = [c for c in colonnes if c not in COLONNES_CNIG and not c.startswith("mf_")]
+    if contenu.remarque:
+        lecture.problemes.append(Probleme(0, contenu.remarque, False))
+    inconnues = [
+        c for c in colonnes if c not in COLONNES_CNIG and c not in COLONNES_TECHNIQUES and not c.startswith("mf_")
+    ]
     if inconnues:
         lecture.problemes.append(
             Probleme(
@@ -254,11 +349,11 @@ def lire_cnig(chemin: Path) -> LectureCnig:
         return lecture
 
     identifiants: dict[str, int] = {}
-    for numero, ligne in enumerate(lignes, start=2):
+    for numero, ligne in lignes:
         site_id = ligne.get("site_id", "")
         nom = ligne.get("site_nom", "")
-        insee = ligne.get("comm_insee", "")
         parcelles = parcelles_depuis_refcad(ligne.get("unite_fonciere_refcad", ""))
+        insee = _insee(ligne.get("comm_insee", ""), parcelles)
         site = SiteCnig(site_id, nom, insee, parcelles, numero)
         site.valeurs = {c: ligne.get(c, "") for c in COLONNES_SAISIE}
         if not site_id:
