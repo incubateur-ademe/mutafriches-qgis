@@ -36,9 +36,17 @@ précédente est remplacée).
    déclarée, ces informations ne sont plus modifiables dans l'extension. Sur un projet
    vide, un fond OpenStreetMap cadré sur la France est ajouté ; un projet qui a déjà des couches
    n'est pas modifié.
-2. Choisir un fichier CNIG Friches (CSV ou GeoJSON). Le CSV peut être séparé par des virgules,
+2. Choisir un fichier CNIG Friches : CSV, classeur Excel (`.xlsx`) ou LibreOffice (`.ods`),
+   GeoPackage ou GeoJSON (ADR-0008). Le CSV peut être séparé par des virgules,
    comme le standard, ou par des points-virgules, comme les exports QGIS et les tableurs en
-   français ; le séparateur est lu sur la ligne d'en-tête. Chaque ligne est contrôlée et affichée
+   français ; le séparateur est lu sur la ligne d'en-tête, et un CSV enregistré par Excel
+   (encodage de Windows) est lu aussi. Dans un classeur, les noms de colonnes sont sur la
+   première ligne ; s'il compte plusieurs feuilles, la première qui porte les colonnes
+   obligatoires est lue et l'écran de contrôle la nomme, de même pour les couches d'un
+   GeoPackage, où la géométrie du site remplace `geompoint`. Un code INSEE qu'un tableur a
+   réduit à 4 chiffres (`1004` pour `01004`) retrouve son zéro quand les parcelles du site sont
+   bien dans ce département. L'ancien format `.xls` n'est pas lu. Chaque ligne est contrôlée et
+   affichée
    OK ou KO avec ses erreurs ; les lignes KO sont écartées de l'envoi. Deux encadrés résument le
    contrôle, chacun seulement s'il a des sites : les sites KO, puis les sites OK. Les parcelles
    (`unite_fonciere_refcad`) se lisent au format du standard (`a|b`) comme à celui des exports
