@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from qgis.PyQt.QtCore import QPoint, QRect, QSize, Qt
-from qgis.PyQt.QtGui import QCursor, QMouseEvent
+from qgis.PyQt.QtGui import QCursor, QMouseEvent, QResizeEvent
 from qgis.PyQt.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -72,6 +72,17 @@ class CaseACocher(QWidget):
         if aide:
             colonne.addWidget(texte(aide, "mfAide"))
         ligne.addLayout(colonne, 1)
+
+    def sizeHint(self) -> QSize:
+        # Hauteur du libellé replié à la largeur réelle : plafonnée à celle d'un panneau large, elle le rognerait
+        taille = super().sizeHint()
+        hauteur = self.heightForWidth(self.width())
+        return QSize(taille.width(), hauteur) if hauteur > 0 else taille
+
+    def resizeEvent(self, evenement: QResizeEvent) -> None:
+        super().resizeEvent(evenement)
+        if evenement.size().width() != evenement.oldSize().width():
+            self.updateGeometry()
 
 
 def texte_riche(html: str, nom: str = "") -> QLabel:
