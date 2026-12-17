@@ -1,10 +1,17 @@
 name: CI
 
+# Une branche est testée par sa PR, main par ses pushs : déclencher aussi sur chaque push de
+# branche lançait tout en double
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
     branches: [main]
+
+# Un nouveau push sur une PR rend l'exécution précédente inutile ; sur main, chacune va au bout
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
