@@ -1,9 +1,9 @@
 [general]
 name=Mutafriches (maquette)
-qgisMinimumVersion=3.44
-qgisMaximumVersion=3.99
+qgisMinimumVersion=3.40
+qgisMaximumVersion=4.99
 description=Envoyer un inventaire CNIG et consulter la mutabilité des sites, par l'API Mutafriches ou en démonstration.
-about=Prototype local non publié de l'extension Mutafriches. Envoi d'un inventaire de sites au standard CNIG Friches, table attributaire de mutabilité et de qualification, carte par usage, tableau de bord territorial. Mode réel : appels à l'API Mutafriches, site par site. Mode démonstration : table attributaire de Montereau-Fault-Yonne figée. Testée uniquement sous QGIS 3.44.14 (macOS).
+about=Prototype local non publié de l'extension Mutafriches. Envoi d'un inventaire de sites au standard CNIG Friches, table attributaire de mutabilité et de qualification, carte par usage, tableau de bord territorial. Mode réel : appels à l'API Mutafriches, site par site. Mode démonstration : table attributaire de Montereau-Fault-Yonne figée. Testée à la main sous QGIS 3.44 (macOS) ; parcours automatisé sous QGIS 3.40, 3.44 et 4.4 (Linux).
 version=0.5.1
 author=Équipe Mutafriches (beta.gouv.fr / ADEME)
 email=contact@mutafriches.beta.gouv.fr
