@@ -11,7 +11,18 @@ from collections.abc import Callable
 from pathlib import Path
 
 import qgis.utils
-from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsProject, QgsRectangle, QgsSettings
+from qgis.core import (
+    QgsCoordinateReferenceSystem,
+    QgsCoordinateTransform,
+    QgsCoordinateTransformContext,
+    QgsFeature,
+    QgsGeometry,
+    QgsProject,
+    QgsRectangle,
+    QgsSettings,
+    QgsVectorFileWriter,
+    QgsVectorLayer,
+)
 from qgis.PyQt.QtCore import Qt, QTimer
 from qgis.PyQt.QtTest import QTest
 from qgis.PyQt.QtWidgets import QApplication, QDockWidget, QLabel, QLineEdit, QPushButton, QWidget
@@ -277,6 +288,74 @@ def modele() -> None:
     refuse = parcours().enregistrer_modele(str(SORTIE / "dossier-absent" / "modele.csv"))
     controler("dossier inaccessible : message, pas d'exception", refuse is None)
     iface.messageBar().clearWidgets()
+
+
+def ecrire_table(chemin: Path, nom: str, definition: str, valeurs: list[object], wkt: str = "") -> None:
+    """Ajoute une feuille ou une couche d'une entité, écrite par QGIS comme le ferait un export."""
+    memoire = QgsVectorLayer(definition, nom, "memory")
+    entite = QgsFeature(memoire.fields())
+    entite.setAttributes(valeurs)
+    if wkt:
+        entite.setGeometry(QgsGeometry.fromWkt(wkt))
+    memoire.dataProvider().addFeatures([entite])
+    options = QgsVectorFileWriter.SaveVectorOptions()
+    options.driverName = {".xlsx": "XLSX", ".gpkg": "GPKG"}[chemin.suffix]
+    options.layerName = nom
+    if chemin.exists():
+        options.actionOnExistingFile = QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteLayer
+    QgsVectorFileWriter.writeAsVectorFormatV3(memoire, str(chemin), QgsCoordinateTransformContext(), options)
+
+
+@etape()
+def geopackage() -> None:
+    # Couche de polygones sans colonne geompoint, comme le fichier national de Cartofriches
+    chemin = SORTIE / "friches.gpkg"
+    chemin.unlink(missing_ok=True)
+    champs = "&".join(f"field={c}:string" for c in ("site_id", "site_nom", "comm_insee", "unite_fonciere_refcad"))
+    polygone = "MULTIPOLYGON(((688000 6810000,688100 6810000,688100 6810100,688000 6810000)))"
+    site: list[object] = ["77305_1", "XELLA", "77305", "{77305000AB0160,77305000AB0161}"]
+    ecrire_table(chemin, "friches_surfaces", f"MultiPolygon?crs=EPSG:2154&{champs}", site, polygone)
+    parcours().choisir_fichier(str(chemin))
+    lecture = parcours().lecture
+    controler(
+        "GeoPackage : la géométrie tient lieu de geompoint",
+        lecture is not None
+        and lecture.valide
+        and [s.parcelles for s in lecture.sites_ok] == [["77305000AB0160", "77305000AB0161"]]
+        and not lecture.problemes,
+        ([p.message for p in lecture.problemes], [s.erreurs for s in lecture.sites]) if lecture is not None else None,
+    )
+
+
+@etape()
+def classeur() -> None:
+    # Une notice, puis la feuille des sites, toutes cellules en texte : l'en-tête que GDAL ne reconnaît pas
+    chemin = SORTIE / "friches.xlsx"
+    chemin.unlink(missing_ok=True)
+    colonnes = ("site_id", "site_nom", "comm_insee", "unite_fonciere_refcad", "geompoint")
+    site: list[object] = ["77305_1", "XELLA", "77305", "77305000AB0160", "POINT(2.95 48.38)"]
+    ecrire_table(chemin, "Notice", "none?field=texte:string", ["Une ligne par site"])
+    ecrire_table(chemin, "Sites", "none?" + "&".join(f"field={c}:string" for c in colonnes), site)
+    parcours().choisir_fichier(str(chemin))
+    lecture = parcours().lecture
+    controler(
+        "classeur Excel à deux feuilles : la feuille des sites est lue",
+        lecture is not None and lecture.valide and [s.site_id for s in lecture.sites_ok] == ["77305_1"],
+        [p.message for p in lecture.problemes] if lecture is not None else None,
+    )
+
+
+@etape(800)
+def feuille_annoncee() -> None:
+    capture("04c-classeur-feuille-lue")
+    remarques = [e.contenu.text() for e in dock().findChildren(Encadre) if e.isVisible()]
+    controler(
+        "contrôle : la feuille lue est annoncée",
+        remarques == ["Feuille lue : « Sites » (le classeur en compte 2)."],
+        remarques,
+    )
+    formats = [e.text() for e in dock().pages[1].contenu.findChildren(QLabel) if e.isVisible()]
+    controler("formats acceptés affichés sous le champ", any("Excel (.xlsx)" in f for f in formats), formats[:6])
 
 
 @etape()

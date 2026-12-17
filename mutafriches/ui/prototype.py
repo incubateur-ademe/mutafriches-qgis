@@ -20,7 +20,7 @@ from qgis.PyQt.QtWidgets import (
 
 from ..carto.couches import COULEURS_USAGES
 from ..core.attributaire import ORDRE_USAGES, PROFILS_ECART, Synthese, libelle_usage
-from ..core.cnig import SiteCnig
+from ..core.cnig import EXTENSIONS, SiteCnig
 from ..core.declaration import TYPES_STRUCTURE
 from ..core.referentiel import formater_note
 from . import contenus, style
@@ -182,14 +182,15 @@ class PageImport(Page):
         )
         self.corps.addWidget(
             entete_champ(
-                "Fichier de sites (CSV ou GeoJSON)",
+                contenus.LIBELLE_FICHIER,
                 contenus.AIDE_FICHIER,
                 action=(contenus.LIEN_MODELE_CNIG, self._telecharger_modele),
                 aide_accolee=True,
             )
         )
+        self.corps.addWidget(texte(contenus.FORMATS_FICHIER, "mfAide"))
         self.fichier = QgsFileWidget()
-        self.fichier.setFilter("Fichiers CNIG Friches (*.csv *.geojson *.json)")
+        self.fichier.setFilter(f"Fichiers CNIG Friches ({' '.join('*' + e for e in EXTENSIONS)})")
         self.fichier.setDialogTitle("Choisir le fichier de sites au format CNIG")
         self.fichier.fileChanged.connect(parcours.choisir_fichier)
         self.corps.addWidget(self.fichier)
