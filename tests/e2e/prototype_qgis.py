@@ -12,6 +12,7 @@ from pathlib import Path
 
 import qgis.utils
 from qgis.core import (
+    Qgis,
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
     QgsCoordinateTransformContext,
@@ -25,7 +26,7 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import Qt, QTimer
 from qgis.PyQt.QtTest import QTest
-from qgis.PyQt.QtWidgets import QApplication, QDockWidget, QLabel, QLineEdit, QPushButton, QWidget
+from qgis.PyQt.QtWidgets import QApplication, QDockWidget, QLabel, QLineEdit, QPushButton, QScrollArea, QWidget
 
 from mutafriches.ui.widgets import Encadre
 
@@ -37,6 +38,8 @@ PHASE = os.environ.get("MF_E2E_PHASE", "prototype")
 DONNEES = Path(os.environ["MF_DONNEES"])
 FICHIER_CNIG_EXEMPLE = DONNEES / "friches-cnig-montereau.csv"
 FICHIER_CNIG_ERREURS = DONNEES / "friches-cnig-erreurs.csv"
+# Le ZIP du paquet, réinstallé en fin de parcours par l'installateur de QGIS
+ZIP = Path(os.environ["MF_E2E_ZIP"])
 iface = qgis.utils.iface
 rapport: dict[str, object] = {"phase": PHASE, "controles": [], "erreurs": []}
 etapes: list[tuple[int, Callable[[], None]]] = []
@@ -62,6 +65,16 @@ def parcours():  # type: ignore[no-untyped-def]
 
 def dock() -> QWidget:
     return plugin().dock
+
+
+def confirmations() -> list[str]:
+    """Messages de confirmation d'installation encore affichés dans la barre de QGIS."""
+    version = qgis.utils.pluginMetadata("mutafriches", "version")
+    return [
+        m.text()
+        for m in iface.messageBar().items()
+        if m.level() == Qgis.MessageLevel.Success and "installée" in m.text() and version in m.text()
+    ]
 
 
 def boutons(libelle: str, racine: QWidget | None = None) -> list[QPushButton]:
@@ -133,9 +146,15 @@ def preparer() -> None:
         explorateur = iface.mainWindow().findChild(QDockWidget, nom)
         if explorateur is not None:
             explorateur.hide()
+    # Profil neuf : au démarrage, l'extension a ouvert son panneau et confirmé son installation
+    controler(
+        "installation confirmée : panneau ouvert de lui-même",
+        plugin().action.isChecked() and dock() is not None and dock().isVisible(),
+    )
+    controler("installation confirmée : un message, avec la version", len(confirmations()) == 1, confirmations())
     iface.messageBar().clearWidgets()
-    contexte["couches_avant"] = len(QgsProject.instance().mapLayers())
-    plugin().action.trigger()
+    # Sans effet sur un panneau déjà ouvert, quand trigger() le refermerait
+    plugin().action.setChecked(True)
 
 
 @etape(1500)
@@ -143,7 +162,7 @@ def ouvrir_panneau() -> None:
     noms = [c.name() for c in QgsProject.instance().mapLayers().values()]
     controler(
         "fond de carte ajouté à l'ouverture sur un projet vide",
-        contexte["couches_avant"] == 0 and noms == ["Fond de carte OpenStreetMap"],
+        noms == ["Fond de carte OpenStreetMap"],
         noms,
     )
     largeur = iface.mapCanvas().extent().width()
@@ -155,6 +174,33 @@ def ouvrir_panneau() -> None:
     )
     iface.mapCanvas().setExtent(vers_carte.transformBoundingBox(QgsRectangle(2.93, 48.375, 2.98, 48.40)))
     iface.mapCanvas().refresh()
+
+
+@etape(600)
+def retrecir_panneau() -> None:
+    # Largeur du panneau sur un écran de portable, où il s'ouvre à l'installation
+    iface.mainWindow().resizeDocks([dock()], [320], Qt.Orientation.Horizontal)
+
+
+@etape(600)
+def accueil_etroit() -> None:
+    zone = next(z for z in dock().findChildren(QScrollArea) if z.isVisible())
+    libelle = dock().pages[0].accepte_contact.libelle
+    mesures = (
+        dock().width(),
+        zone.widget().width(),
+        zone.viewport().width(),
+        libelle.height(),
+        libelle.heightForWidth(libelle.width()),
+    )
+    # Le bandeau de test borne la largeur du panneau selon la police (320 px sous macOS, 351 sous Linux).
+    # Hauteur du libellé à 2 px près (arrondi des dispositions imbriquées) : rogné, il perdrait une ligne entière
+    controler(
+        "accueil dans un panneau étroit : formulaire à sa largeur, libellé de la case entier",
+        mesures[1] <= mesures[2] and mesures[3] >= mesures[4] - 2,
+        mesures,
+    )
+    capture("01a-accueil-etroit")
 
 
 @etape(1500)
@@ -569,8 +615,6 @@ def resultats_avec_alertes() -> None:
         "4 sites analysés, 6 lignes écartées",
         p.etape == 2 and p.synthese.nombre_sites == 4 and len(p.lignes_ecartees) == 6,
     )
-    from qgis.core import Qgis
-
     alertes = [m.text() for m in iface.messageBar().items() if m.level() == Qgis.MessageLevel.Warning]
     controler(
         "sites non analysés signalés dans la barre de messages de QGIS",
@@ -689,6 +733,29 @@ def remise_a_zero() -> None:
 
     reglages.effacer_utilisateur()
     reglages.FOND_OSM.remove()
+
+
+@etape(600)
+def reinstaller() -> None:
+    """Même version réinstallée par l'installateur de QGIS, comme par l'écran « Installer depuis un ZIP »."""
+    import pyplugin_installer
+
+    iface.messageBar().clearWidgets()
+    plugin().action.setChecked(False)
+    contexte["extension_avant"] = plugin()
+    pyplugin_installer.instance().installFromZipFile(str(ZIP))
+
+
+@etape(1500)
+def reinstallation_confirmee() -> None:
+    # QGIS 3.40 ne renvoie rien de l'installation : la preuve est une extension rechargée
+    controler("réinstallation par QGIS : extension rechargée", plugin() is not contexte["extension_avant"])
+    controler(
+        "réinstallation de la même version : panneau rouvert et message",
+        plugin().action.isChecked() and dock() is not None and dock().isVisible() and len(confirmations()) == 1,
+        confirmations(),
+    )
+    capture("13-installation-confirmee")
 
 
 def terminer() -> None:

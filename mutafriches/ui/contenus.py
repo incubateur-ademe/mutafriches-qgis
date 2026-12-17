@@ -189,6 +189,10 @@ ETAPES: dict[int, tuple[str, str, list[Element]]] = {
     ),
 }
 
+# Barre de messages de QGIS, à chaque installation : court, la barre n'a que la largeur de la carte
+TITRE_INSTALLATION = "Mutafriches"
+INSTALLATION_CONFIRMEE = "Extension installée (version {version}) : panneau ouvert à droite."
+
 # Prototype V0 : accueil, envoi des sites, résultats
 TITRE_ACCUEIL = "Bienvenue dans Mutafriches !"
 INTRO_ACCUEIL = (
