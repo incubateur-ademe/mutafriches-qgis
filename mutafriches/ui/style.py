@@ -49,7 +49,11 @@ NIVEAUX = {
 
 def famille_police() -> str:
     # Marianne n'est utilisée que si elle est installée sur le poste
-    familles = set(QFontDatabase().families())
+    try:
+        # Qt6 : méthode statique, QFontDatabase ne s'instancie plus
+        familles = QFontDatabase.families()
+    except TypeError:
+        familles = QFontDatabase().families()
     return "Marianne" if "Marianne" in familles else ""
 
 
