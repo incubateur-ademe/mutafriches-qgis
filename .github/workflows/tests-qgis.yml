@@ -1,0 +1,52 @@
+name: Tests dans QGIS
+
+# Appelé par la CI (versions prises en charge) et par la veille (images qui suivent les sorties)
+on:
+  workflow_call:
+    inputs:
+      versions:
+        description: Étiquettes de l'image qgis/qgis à tester, en tableau JSON
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: QGIS ${{ matrix.qgis }}
+    runs-on: ubuntu-latest
+    strategy:
+      # Une version qui casse ne doit pas masquer l'état des autres
+      fail-fast: false
+      matrix:
+        qgis: ${{ fromJSON(inputs.versions) }}
+    env:
+      QGIS: ${{ matrix.qgis }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Source des constantes recopiées dans l'extension : tests/test_miroirs.py la compare
+      - name: Récupérer Mutafriches (shared-types)
+        uses: actions/checkout@v7
+        with:
+          repository: incubateur-ademe/mutafriches
+          path: _mutafriches
+          sparse-checkout: packages/shared-types/src
+
+      - name: Tests unitaires avec le Python de QGIS
+        run: ./scripts/tests-docker.sh "$QGIS" -v
+        env:
+          MUTAFRICHES_DEPOT: ${{ github.workspace }}/_mutafriches
+
+      # Vraie session QGIS sous Xvfb : seule à voir une erreur à l'ouverture du panneau.
+      # L'E2E avec captures du tutoriel reste manuel (macOS, session graphique).
+      - name: Parcours complet dans une session QGIS
+        run: ./scripts/e2e-docker.sh "$QGIS"
+
+      - name: Conserver le rapport et les captures en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-qgis-${{ matrix.qgis }}
+          path: dist/e2e-docker/

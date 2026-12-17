@@ -12,7 +12,9 @@ panneau. Objectif : captures d'écran.
 > (ADR-0003), au nom de la structure déclarée à l'accueil. L'extension n'a ni démonstration, ni
 > choix d'environnement, ni mode développeur (ADR-0006).
 
-Seule version testée : **QGIS 3.44.14 sous macOS (Apple Silicon)**.
+Versions de QGIS acceptées : **3.40 à 4.x** (ADR-0007). Testée à la main sous **QGIS 3.44.14,
+macOS (Apple Silicon)** seulement ; les tests et le parcours complet sont joués automatiquement
+sous QGIS 3.40, 3.44 et 4.4, sous Linux.
 
 ## Installation
 
@@ -181,9 +183,19 @@ Prérequis : QGIS 3.44 et [uv](https://docs.astral.sh/uv/) (`brew install uv`), 
 ./scripts/e2e.sh       # Parcours complet dans une vraie session QGIS, sur un profil isolé
 ```
 
+Pour une version de QGIS qui n'est pas installée sur le poste, avec Docker (image officielle
+`qgis/qgis`, environ 2,5 Go par version, Linux) :
+
+```bash
+./scripts/tests-docker.sh 3.40   # Tests unitaires ; aussi 3.44, 4.4, ltr, stable, latest
+./scripts/e2e-docker.sh 4.4      # Parcours complet, rapport et captures dans dist/e2e-docker/
+```
+
 Ruff et mypy vivent dans `.venv/`, jamais dans le Python de QGIS. La CI joue
-`./scripts/valider.sh --check` en deux jobs : qualité, et tests unitaires dans l'image Docker
-officielle de QGIS. Les constantes recopiées de Mutafriches sont comparées à leur source par
+`./scripts/valider.sh --check` en deux temps : qualité, puis tests unitaires et parcours complet
+dans les images Docker officielles de QGIS 3.40, 3.44 et 4.4. Chaque lundi, une veille rejoue
+ces tests sur les images qui suivent les sorties de QGIS (`ltr`, `stable`, `latest`) : un échec
+signale qu'une nouvelle version casse l'extension. Les constantes recopiées de Mutafriches sont comparées à leur source par
 `tests/test_miroirs.py` quand le dépôt voisin `../mutafriches` est présent.
 
 `scripts/e2e.sh` joue le parcours du prototype dans QGIS sur un profil temporaire (le profil
