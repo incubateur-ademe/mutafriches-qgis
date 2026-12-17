@@ -1,0 +1,20 @@
+name: Veille des versions de QGIS
+
+# Les images « ltr », « stable » et « latest » suivent les sorties de QGIS : un échec ici signale
+# qu'une nouvelle version casse l'extension, avant qu'un utilisateur ne le découvre (ADR-0007)
+on:
+  schedule:
+    # Chaque lundi à 5 h 17 UTC
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Images qui suivent les sorties
+    uses: ./.github/workflows/tests-qgis.yml
+    with:
+      # ltr : version long terme ; stable : dernière version publiée ; latest : développement
+      versions: '["ltr", "stable", "latest"]'
