@@ -59,6 +59,12 @@ ACCEPTE_CONTACT = QgsSettingsEntryBool(
 FOND_OSM = QgsSettingsEntryBool(
     "fond_osm", _carte, True, "Ajouter un fond OpenStreetMap à l'ouverture du panneau sur un projet vide."
 )
+INSTALLATION_CONFIRMEE = QgsSettingsEntryString(
+    "installation_confirmee",
+    _racine,
+    "",
+    "Empreinte de la dernière installation confirmée (panneau ouvert et message), une fois par installation.",
+)
 
 # Clés d'avant la version 0.2.0, hors de l'arbre de QGIS : reprises une fois, puis effacées
 _ANCIENNES_CLES: tuple[tuple[str, QgsSettingsEntryString], ...] = (
@@ -115,6 +121,14 @@ def intervalle_ms() -> int:
         return max(0, int(os.environ.get(VARIABLE_INTERVALLE, "")))
     except ValueError:
         return INTERVALLE_DEFAUT_MS
+
+
+def installation_a_confirmer(empreinte: str) -> bool:
+    """Vrai une seule fois par installation : QGIS réécrit les fichiers, l'empreinte change même à version égale."""
+    if not empreinte or INSTALLATION_CONFIRMEE.value() == empreinte:
+        return False
+    INSTALLATION_CONFIRMEE.setValue(empreinte)
+    return True
 
 
 def effacer_utilisateur() -> None:

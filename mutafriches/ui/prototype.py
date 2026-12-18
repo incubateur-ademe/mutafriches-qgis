@@ -60,6 +60,10 @@ class PageAccueil(Page):
         self.type_structure.addItem(contenus.CHOIX_VIDE, "")
         for cle, libelle in TYPES_STRUCTURE.items():
             self.type_structure.addItem(libelle, cle)
+        # Le libellé le plus long imposerait sinon sa largeur au panneau, coupé à droite sur un petit écran
+        self.type_structure.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.type_structure.setMinimumContentsLength(12)
+        self.type_structure.view().setMinimumWidth(self.type_structure.view().sizeHintForColumn(0) + 24)
         self._ajouter("type_structure", contenus.LIBELLE_TYPE_STRUCTURE, self.type_structure)
         self.domaine = self._champ("domaine", contenus.LIBELLE_DOMAINE, contenus.AIDE_DOMAINE)
         # Prénom et nom côte à côte : deux champs courts, une ligne de moins dans un panneau étroit

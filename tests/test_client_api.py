@@ -271,6 +271,7 @@ class TestReglages(unittest.TestCase):
             reglages.MAIL,
             reglages.ACCEPTE_CONTACT,
             reglages.DECLARATIONS,
+            reglages.INSTALLATION_CONFIRMEE,
         )
         for entree in self.entrees:
             entree.remove()
@@ -282,6 +283,16 @@ class TestReglages(unittest.TestCase):
     def test_reglages_declares_dans_l_arbre_de_qgis(self) -> None:
         self.assertEqual(reglages.DOMAINE.key(), "/plugins/mutafriches/utilisateur/domaine")
         self.assertTrue(reglages.FOND_OSM.value())
+
+    def test_chaque_installation_confirmee_une_fois(self) -> None:
+        self.assertEqual(reglages.INSTALLATION_CONFIRMEE.key(), "/plugins/mutafriches/installation_confirmee")
+        self.assertTrue(reglages.installation_a_confirmer("1765965600000000000"))
+        # Au redémarrage de QGIS, les fichiers n'ont pas bougé
+        self.assertFalse(reglages.installation_a_confirmer("1765965600000000000"))
+        # Réinstaller la même version réécrit les fichiers ; une empreinte illisible ne confirme rien
+        self.assertTrue(reglages.installation_a_confirmer("1765969200000000000"))
+        self.assertFalse(reglages.installation_a_confirmer(""))
+        self.assertEqual(reglages.INSTALLATION_CONFIRMEE.value(), "1765969200000000000")
 
     def test_production_seule_sans_variable_d_environnement(self) -> None:
         self.assertEqual(url_api(), "https://mutafriches.beta.gouv.fr")

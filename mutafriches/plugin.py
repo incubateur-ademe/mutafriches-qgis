@@ -2,22 +2,34 @@
 
 from pathlib import Path
 
+from qgis.core import Qgis
 from qgis.gui import QgisInterface
-from qgis.PyQt.QtCore import Qt
+from qgis.PyQt.QtCore import Qt, QTimer
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QToolBar
 
 from .core import reglages
+from .ui import contenus
 from .ui.dock import DockMutafriches
 from .ui.options import FabriqueOptions
 from .ui.parcours import NOM_PAGE_OPTIONS, Parcours
 
+METADONNEES = Path(__file__).resolve().parent / "metadata.txt"
+
 
 def version_extension() -> str:
-    for ligne in (Path(__file__).resolve().parent / "metadata.txt").read_text(encoding="utf-8").splitlines():
+    for ligne in METADONNEES.read_text(encoding="utf-8").splitlines():
         if ligne.startswith("version="):
             return ligne.split("=", 1)[1].strip()
     return ""
+
+
+def empreinte_installation() -> str:
+    # QGIS réécrit les fichiers à chaque installation depuis un ZIP : leur date change, même à version égale
+    try:
+        return str(METADONNEES.stat().st_mtime_ns)
+    except OSError:
+        return ""
 
 
 ICONE = str(Path(__file__).resolve().parent / "icons" / "mutafriches.svg")
@@ -53,6 +65,24 @@ class MutafrichesPlugin:
             lambda: self.iface.showOptionsDialog(self.iface.mainWindow(), NOM_PAGE_OPTIONS)
         )
         self.iface.addPluginToMenu(MENU, self.action_reglages)
+        # Fenêtre affichée : l'extension vient d'être installée. Au démarrage de QGIS elle ne l'est pas
+        # encore, et une minuterie se déclencherait avant la fin de l'initialisation
+        if self.iface.mainWindow().isVisible():
+            QTimer.singleShot(0, self._confirmer_installation)
+        else:
+            self.iface.initializationCompleted.connect(self._confirmer_installation)
+
+    def _confirmer_installation(self) -> None:
+        """Panneau ouvert et message, une fois par installation : elle se voit sans chercher le bouton."""
+        if self.action is None or not reglages.installation_a_confirmer(empreinte_installation()):
+            return
+        self.action.setChecked(True)
+        self.iface.messageBar().pushMessage(
+            contenus.TITRE_INSTALLATION,
+            contenus.INSTALLATION_CONFIRMEE.format(version=version_extension()),
+            Qgis.MessageLevel.Success,
+            0,
+        )
 
     def _assurer_panneau(self) -> DockMutafriches:
         if self.dock is None:

@@ -37,7 +37,7 @@ référence des valeurs, libellés et formes de réponse reproduits ici.
 mutafriches/                 # Le plugin (nom du dossier = identifiant du plugin)
 ├── __init__.py              # classFactory
 ├── metadata.txt
-├── plugin.py                # Action de barre d'outils, dock, cycle de vie
+├── plugin.py                # Action de barre d'outils, dock, cycle de vie, confirmation d'installation
 ├── core/                    # Sans dépendance à l'interface
 │   ├── referentiel.py       # Champs, valeurs, libellés, badges (miroir de shared-types et apps/ui)
 │   ├── recapitulatif.py     # Récapitulatif, détail d'usage, valeurs des étapes (miroir des builders web)
@@ -353,6 +353,34 @@ jamais en `--force`.
   sont sur la ligne du dessous.
 - Un passage sur un fichier écrit par GDAL ou `openpyxl` n'est pas un test sur un classeur
   enregistré par Excel ou LibreOffice : ne pas le présenter ainsi.
+
+### Confirmation d'installation
+
+- À chaque installation (première, mise à jour, même version réinstallée), le panneau s'ouvre et
+  la barre de messages de QGIS le confirme ; jamais à un simple redémarrage. Pas de fenêtre
+  modale : elle s'empilerait sur le gestionnaire d'extensions, encore ouvert à ce moment-là.
+- Une installation se reconnaît à la date de `metadata.txt`, que QGIS réécrit à chaque
+  décompression du ZIP (`empreinte_installation`, réglage `installation_confirmee`). Ne pas y
+  substituer le numéro de version : désinstaller n'efface pas les réglages, la même version
+  réinstallée ne se confirmerait plus.
+- Au démarrage de QGIS, `initGui` passe avant l'affichage de la fenêtre, et un
+  `QTimer.singleShot(0, …)` s'y déclenche avant la fin de l'initialisation : attendre
+  `initializationCompleted`.
+- Le message n'a que la largeur de la carte : au-delà, QGIS le replie et n'en montre que la
+  première ligne. Le garder court, l'essentiel en tête.
+- Sur un profil neuf, le panneau est déjà ouvert quand un script E2E ou de captures démarre :
+  l'ouvrir par `action.setChecked(True)`, jamais par `trigger()`, qui le refermerait.
+- Le parcours E2E réinstalle le ZIP par l'installateur de QGIS (`pyplugin_installer`), qui
+  remplace le dossier de l'extension : à ne jouer que dans son profil isolé.
+
+### Panneau étroit
+
+- Sur un écran de portable, QGIS ne laisse au panneau qu'environ 320 px. Une `QComboBox` impose
+  sinon la largeur de son libellé le plus long à toute la page, coupée à droite : toujours
+  `AdjustToMinimumContentsLengthWithIcon` (`ui/pages.py`, `ui/prototype.py`).
+- Un widget à hauteur plafonnée (`QSizePolicy.Maximum`) qui porte un texte replié le rogne dès que
+  le panneau rétrécit : sa hauteur doit suivre sa largeur (`CaseACocher.sizeHint`).
+- Le parcours E2E contrôle l'accueil à 320 px ; les autres pages n'y sont pas contrôlées.
 
 ### Fond de carte et cadrage
 

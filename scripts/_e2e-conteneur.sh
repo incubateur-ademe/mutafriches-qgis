@@ -32,6 +32,8 @@ sleep 2
 
 export MF_E2E_SORTIE=/sortie MF_E2E_CAPTURES=/sortie/captures MF_E2E_PHASE=prototype
 export MF_DONNEES=/src/tests/donnees
+MF_E2E_ZIP="$(ls /src/dist/mutafriches-*.zip)"
+export MF_E2E_ZIP
 export MUTAFRICHES_API_URL=http://127.0.0.1:8799 MUTAFRICHES_INTERVALLE_MS=100
 qgis --profiles-path "$PROFILS" --noversioncheck --nologo \
   --code /src/tests/e2e/prototype_qgis.py > /sortie/qgis.log 2>&1 &

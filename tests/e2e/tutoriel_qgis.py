@@ -173,8 +173,9 @@ def installation() -> None:
 
 @etape(1500)
 def ouvrir() -> None:
-    # Aucun cadrage forcé : les captures montrent ce que voit l'utilisateur à l'ouverture
-    plugin().action.trigger()
+    # Aucun cadrage forcé : les captures montrent ce que voit l'utilisateur à l'ouverture.
+    # Profil neuf : l'extension a déjà ouvert son panneau, trigger() le refermerait
+    plugin().action.setChecked(True)
 
 
 @etape(2500)

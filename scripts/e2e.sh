@@ -49,6 +49,7 @@ fi
 for PHASE in prototype; do
   echo "Phase $PHASE…"
   MF_E2E_SORTIE="$E2E" MF_E2E_CAPTURES="$CAPTURES" MF_E2E_PHASE="$PHASE" MF_DONNEES="$RACINE/tests/donnees" \
+    MF_E2E_ZIP="$(ls "$RACINE"/dist/mutafriches-*.zip)" \
     MUTAFRICHES_API_URL="http://127.0.0.1:$PORT_API" MUTAFRICHES_INTERVALLE_MS=100 \
     "$QGIS_APP/Contents/MacOS/QGIS" --profiles-path "$PROFILS" --noversioncheck --nologo \
     --code "$RACINE/tests/e2e/prototype_qgis.py" > "$E2E/qgis-$PHASE.log" 2>&1 || true
