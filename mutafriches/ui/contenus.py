@@ -267,7 +267,11 @@ LIBELLE_STANDARD_CNIG = "standard CNIG"
 LIBELLE_FICHIER = "Fichier de sites"
 # Sous le libellé, sur une ligne qui se replie : le panneau reste utilisable étroit
 FORMATS_FICHIER = "CSV, Excel (.xlsx), LibreOffice (.ods), GeoPackage ou GeoJSON."
+# Dans le champ vide : le fichier se dépose aussi, sur le champ comme sur tout le panneau
+DEPOT_FICHIER = "Glissez votre fichier ici"
 AIDE_FICHIER = (
+    "Glissez le fichier sur ce panneau, ou choisissez-le avec le bouton « … ». Déposé sur la carte, "
+    "QGIS l'ouvrirait comme une simple table, sans l'analyser. "
     "Fichier au standard CNIG Friches (v2023-12) : CSV, classeur Excel (.xlsx) ou LibreOffice (.ods), "
     "GeoPackage ou GeoJSON. Colonnes attendues : site_id, "
     "site_nom, comm_insee, unite_fonciere_refcad (parcelles de 14 caractères, séparées par |) et "

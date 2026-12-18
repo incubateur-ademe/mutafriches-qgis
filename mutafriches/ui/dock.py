@@ -13,7 +13,7 @@ from . import style
 from .pages import Page
 from .parcours import Etape, Parcours
 from .prototype import PageAccueil, PageImport, PageResultats
-from .widgets import bouton
+from .widgets import DepotDeFichier, bouton
 
 LOGO = Path(__file__).resolve().parent.parent / "icons" / "logo-mutafriches.svg"
 # Largeur d'affichage du logo, en pixels logiques (proportions du fichier officiel : 595 × 342)
@@ -46,6 +46,9 @@ class DockMutafriches(QgsDockWidget):
         layout = QVBoxLayout(racine)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
+        # À l'import, tout le panneau prend le fichier lâché : à côté du champ, QGIS l'ouvrirait comme une table
+        self.depot = DepotDeFichier(racine, lambda: parcours.etape == Etape.IMPORT)
+        self.depot.fichier_depose.connect(parcours.deposer_fichier)
 
         # Réservé à l'équipe : rappel que le service interrogé n'est pas la production
         self.bandeau = QLabel()

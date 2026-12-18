@@ -196,6 +196,7 @@ class PageImport(Page):
         self.fichier = QgsFileWidget()
         self.fichier.setFilter(f"Fichiers CNIG Friches ({' '.join('*' + e for e in EXTENSIONS)})")
         self.fichier.setDialogTitle("Choisir le fichier de sites au format CNIG")
+        self.fichier.lineEdit().setPlaceholderText(contenus.DEPOT_FICHIER)
         self.fichier.fileChanged.connect(parcours.choisir_fichier)
         self.corps.addWidget(self.fichier)
         # Juste sous le champ : l'envoi est la suite immédiate du choix du fichier

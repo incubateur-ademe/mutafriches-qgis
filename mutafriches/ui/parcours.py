@@ -158,6 +158,11 @@ class Parcours(QObject):
         self.lecture = lire_cnig(self.fichier) if self.fichier else None
         self.change.emit()
 
+    def deposer_fichier(self, chemin: str) -> None:
+        """Fichier lâché sur le panneau : pris comme un fichier choisi, sauf en pleine déclaration ou analyse."""
+        if not (self.declaration_en_cours or self.analyse_en_cours):
+            self.choisir_fichier(chemin)
+
     def enregistrer_modele(self, chemin: str) -> Path | None:
         """Copie du modèle CNIG vide (colonnes seules), là où l'utilisateur le demande."""
         cible = Path(chemin)
