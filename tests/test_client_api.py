@@ -259,6 +259,19 @@ class TestSaisieDeclaration(unittest.TestCase):
         self.assertEqual(complet.resume, "Camille Martin · CC du Pays de Montereau · cc-montereau.fr")
         self.assertEqual(complet.declaration().corps()["email"], "sig@exemple.fr")
 
+    def test_adresse_e_mail_saisie_comme_domaine(self) -> None:
+        complet = Utilisateur(
+            "Camille", "Martin", "CC du Pays de Montereau", "collectivite", "cc-montereau.fr", "sig@exemple.fr", True
+        )
+        # L'adresse entière au lieu du domaine : le message dit quoi en garder
+        adresse = replace(complet, domaine="sig@cc-montereau.fr").erreurs()
+        self.assertEqual(set(adresse), {"domaine"})
+        self.assertIn("ce qui suit le @", adresse["domaine"])
+        incomplet = replace(complet, domaine="intranet").erreurs()
+        self.assertEqual(set(incomplet), {"domaine"})
+        self.assertIn("nom de domaine complet", incomplet["domaine"])
+        self.assertNotIn("@", incomplet["domaine"])
+
 
 class TestReglages(unittest.TestCase):
     def setUp(self) -> None:

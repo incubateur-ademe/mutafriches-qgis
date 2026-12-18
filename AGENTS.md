@@ -63,7 +63,7 @@ mutafriches/                 # Le plugin (nom du dossier = identifiant du plugin
 │   ├── contenus.py          # Wording
 │   ├── pages.py             # Socle des pages, chargement, champ de saisie terrain
 │   ├── resultats.py         # Détail d'un site (hors panneau, à rebrancher)
-│   └── dock.py              # Bandeau, en-tête, page courante
+│   └── dock.py              # Bandeau, en-tête, page courante, fichier déposé sur le panneau
 ├── modeles/modele-cnig.csv  # Modèle de fichier vide proposé à l'utilisateur
 └── demo/                    # Parcours site à site, hors panneau
     ├── terrain/parcelles.geojson  # Parcelles d'exemple (IGN, Trélazé), outils/generer_terrain.py
@@ -305,6 +305,11 @@ jamais en `--force`.
   (`erreurs_coordonnees`). Les options l'affichent sans permettre de la retirer. Une structure
   déclarée sans accord par une version antérieure repasse par l'accueil, coordonnées verrouillées.
   La clé n'est envoyée que si elle vaut `true` ; l'API ne retire jamais un accord. Les 9 critères manuels sont tous obligatoires (« ne-sait-pas », jamais vide).
+- Champ « Domaine de votre structure » : indication, infobulle et message pour une adresse
+  e-mail saisie entière sont propres à l'extension (`AIDE_DOMAINE`, `INFOBULLE_DOMAINE`), plus
+  explicites que `LIBELLE_DOMAINE[QGIS]` du web, qu'aucune page du site n'affiche. La règle de
+  validation reste le miroir de shared-types (`hote_de_domaine`). L'API accepte un domaine de
+  messagerie grand public (gmail.com) : l'infobulle le déconseille, l'extension ne le bloque pas.
 - 100 requêtes par minute et par IP, deux requêtes par site : ne pas paralléliser.
 - L'API répond **500 « Erreur lors de l'enrichissement »** quand aucune parcelle du site
   n'existe au cadastre : c'est un échec du site, à expliquer en clair, jamais « Erreur 500 ».
@@ -381,6 +386,24 @@ jamais en `--force`.
 - Un widget à hauteur plafonnée (`QSizePolicy.Maximum`) qui porte un texte replié le rogne dès que
   le panneau rétrécit : sa hauteur doit suivre sa largeur (`CaseACocher.sizeHint`).
 - Le parcours E2E contrôle l'accueil à 320 px ; les autres pages n'y sont pas contrôlées.
+
+### Glisser-déposer du fichier
+
+- Un fichier lâché sur un widget qui ne l'accepte pas remonte de parent en parent jusqu'à la
+  fenêtre de QGIS, qui l'ouvre comme une couche : un CSV devient une table sans géométrie, sans
+  message ni analyse. D'où `DepotDeFichier` (`ui/widgets.py`) sur la racine du panneau, actif à
+  l'étape de l'import seulement ; aux autres étapes, QGIS garde son comportement.
+- Filtre d'événements, pas sous-classe de `QWidget` : la feuille de style (`#mfRacine`) ne peint
+  le fond que d'un `QWidget` nu.
+- Le champ (`QgsFileWidget`) garde son propre dépôt, limité aux extensions de son filtre ; un
+  autre format remonte au panneau, qui affiche son refus habituel au lieu de le laisser à QGIS.
+- En pleine déclaration ou analyse, le fichier lâché est pris par le panneau puis ignoré
+  (`Parcours.deposer_fichier`) : refusé, il partirait chez QGIS.
+- La carte reste hors de portée de l'extension : l'aide du champ prévient l'utilisateur.
+- Tests : `QDragEnterEvent` puis `QDropEvent` envoyés par `QApplication.sendEvent` suivent la
+  même remontée que Qt. N'envoyer le lâcher que si l'entrée a été acceptée, sinon il part à la
+  cible du glisser précédent. Ne jamais présenter ce passage comme un glisser à la souris depuis
+  le Finder ou l'Explorateur de fichiers.
 
 ### Fond de carte et cadrage
 

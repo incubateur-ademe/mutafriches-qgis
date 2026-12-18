@@ -203,7 +203,13 @@ INTRO_ACCUEIL = (
 LIBELLE_STRUCTURE = "Nom de votre structure"
 LIBELLE_TYPE_STRUCTURE = "Type de structure"
 LIBELLE_DOMAINE = "Domaine de votre structure"
-AIDE_DOMAINE = "Par exemple ma-collectivite.fr"
+# Diverge de LIBELLE_DOMAINE[QGIS] (apps/ui), affiché par aucune page du site : les testeurs ne savaient pas quoi prendre
+AIDE_DOMAINE = "Celui de son site internet ou de vos e-mails professionnels, par exemple ma-collectivite.fr"
+INFOBULLE_DOMAINE = (
+    "Il identifie votre structure auprès de Mutafriches. Prenez l'adresse de son site internet, ou ce qui "
+    "suit le @ de vos adresses e-mail professionnelles. Évitez une messagerie grand public (gmail.com, "
+    "orange.fr…) : vos analyses seraient mêlées à celles d'autres personnes."
+)
 LIBELLE_PRENOM = "Votre prénom"
 LIBELLE_NOM = "Votre nom"
 LIBELLE_MAIL = "Adresse e-mail de contact"
@@ -267,7 +273,11 @@ LIBELLE_STANDARD_CNIG = "standard CNIG"
 LIBELLE_FICHIER = "Fichier de sites"
 # Sous le libellé, sur une ligne qui se replie : le panneau reste utilisable étroit
 FORMATS_FICHIER = "CSV, Excel (.xlsx), LibreOffice (.ods), GeoPackage ou GeoJSON."
+# Dans le champ vide : le fichier se dépose aussi, sur le champ comme sur tout le panneau
+DEPOT_FICHIER = "Glissez votre fichier ici"
 AIDE_FICHIER = (
+    "Glissez le fichier sur ce panneau, ou choisissez-le avec le bouton « … ». Déposé sur la carte, "
+    "QGIS l'ouvrirait comme une simple table, sans l'analyser. "
     "Fichier au standard CNIG Friches (v2023-12) : CSV, classeur Excel (.xlsx) ou LibreOffice (.ods), "
     "GeoPackage ou GeoJSON. Colonnes attendues : site_id, "
     "site_nom, comm_insee, unite_fonciere_refcad (parcelles de 14 caractères, séparées par |) et "

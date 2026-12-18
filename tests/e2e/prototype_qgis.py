@@ -24,7 +24,8 @@ from qgis.core import (
     QgsVectorFileWriter,
     QgsVectorLayer,
 )
-from qgis.PyQt.QtCore import Qt, QTimer
+from qgis.PyQt.QtCore import QMimeData, QPoint, QPointF, Qt, QTimer, QUrl
+from qgis.PyQt.QtGui import QDragEnterEvent, QDropEvent
 from qgis.PyQt.QtTest import QTest
 from qgis.PyQt.QtWidgets import QApplication, QDockWidget, QLabel, QLineEdit, QPushButton, QScrollArea, QWidget
 
@@ -100,6 +101,22 @@ def cliquer(libelle: str, racine: QWidget | None = None) -> None:
     if not candidats:
         raise AssertionError(f"Bouton visible et actif introuvable : {libelle}")
     QTest.mouseClick(candidats[0], Qt.MouseButton.LeftButton)
+
+
+def deposer(cible: QWidget, chemin: Path) -> bool:
+    """Lâche un fichier sur un widget par les événements Qt d'un glisser-déposer.
+
+    Comme Qt : l'entrée remonte les parents jusqu'à celui qui l'accepte, fenêtre de QGIS comprise.
+    """
+    donnees = QMimeData()
+    donnees.setUrls([QUrl.fromLocalFile(str(chemin))])
+    action, souris, clavier = Qt.DropAction.CopyAction, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    entree = QDragEnterEvent(QPoint(5, 5), action, donnees, souris, clavier)
+    QApplication.sendEvent(cible, entree)
+    if entree.isAccepted():
+        QApplication.sendEvent(cible, QDropEvent(QPointF(5, 5), action, donnees, souris, clavier))
+    QApplication.processEvents()
+    return entree.isAccepted()
 
 
 def etape(delai_ms: int = 300) -> Callable[[Callable[[], None]], Callable[[], None]]:
@@ -222,6 +239,27 @@ def accueil() -> None:
         visibles,
     )
     capture("01b-accueil-erreur")
+    from mutafriches.ui import contenus
+    from mutafriches.ui.widgets import BoutonAide
+
+    aides = [b.accessibleDescription() for b in page.contenu.findChildren(BoutonAide) if b.isVisible()]
+    indications = [e.text() for e in page.contenu.findChildren(QLabel) if e.isVisible()]
+    controler(
+        "domaine : indication sous le libellé et infobulle qui disent quoi prendre",
+        aides == [contenus.INFOBULLE_DOMAINE] and contenus.AIDE_DOMAINE in indications,
+        aides,
+    )
+    page.domaine.setText("sig@cc-montereau.fr")
+    cliquer("Suivant")
+    QApplication.processEvents()
+    controler(
+        "adresse e-mail saisie comme domaine : le message dit de garder ce qui suit le @",
+        parcours().etape == 0
+        and page.erreurs["domaine"].isVisible()
+        and "ce qui suit le @" in page.erreurs["domaine"].text(),
+        page.erreurs["domaine"].text(),
+    )
+    capture("01c-domaine-adresse-e-mail")
     page.prenom.setText("Camille")
     page.nom.setText("Martin")
     page.structure.setText("CC du Pays de Montereau")
@@ -295,7 +333,40 @@ def panneau_vide() -> None:
 
 @etape()
 def fichier_avec_erreurs() -> None:
-    parcours().choisir_fichier(str(FICHIER_CNIG_ERREURS))
+    from mutafriches.ui import contenus
+
+    contexte["couches_avant_depot"] = len(QgsProject.instance().mapLayers())
+    champ = dock().pages[1].fichier.lineEdit()
+    controler(
+        "champ de fichier vide : il annonce le glisser-déposer",
+        champ.text() == "" and champ.placeholderText() == contenus.DEPOT_FICHIER and champ.acceptDrops(),
+        champ.placeholderText(),
+    )
+    accepte = deposer(champ, FICHIER_CNIG_EXEMPLE)
+    controler(
+        "fichier CNIG lâché dans le champ : lu comme un fichier choisi",
+        accepte and parcours().fichier == FICHIER_CNIG_EXEMPLE and champ.text() == str(FICHIER_CNIG_EXEMPLE),
+        (accepte, parcours().fichier, champ.text()),
+    )
+    # Un format refusé par le champ remonte au panneau, qui répond lui-même : QGIS n'en fait pas une couche
+    notes = SORTIE / "notes.txt"
+    notes.write_text("Ce fichier n'est pas un inventaire.", encoding="utf-8")
+    accepte = deposer(champ, notes)
+    lecture = parcours().lecture
+    refus = [p.message for p in lecture.bloquants] if lecture is not None else []
+    controler(
+        "fichier d'un autre format lâché sur le panneau : refusé par le panneau, en clair",
+        accepte and parcours().fichier == notes and any("Format non pris en charge" in r for r in refus),
+        (accepte, parcours().fichier, refus),
+    )
+    # À côté du champ, sur le logo : tout le panneau prend le fichier à l'étape de l'import
+    logo = next(e for e in dock().findChildren(QLabel) if e.accessibleName() == "Mutafriches")
+    accepte = deposer(logo, FICHIER_CNIG_ERREURS)
+    controler(
+        "fichier CNIG lâché à côté du champ : lu par le panneau, affiché dans le champ",
+        accepte and parcours().fichier == FICHIER_CNIG_ERREURS and champ.text() == str(FICHIER_CNIG_ERREURS),
+        (accepte, parcours().fichier, champ.text()),
+    )
     lecture = parcours().lecture
     controler(
         "lignes en erreur écartées, fichier envoyable",
@@ -306,6 +377,14 @@ def fichier_avec_erreurs() -> None:
 @etape(800)
 def modele() -> None:
     capture("04-fichier-lignes-en-erreur")
+    # QGIS ouvre un fichier qu'il reçoit après un court délai : contrôlé une étape plus tard
+    messages = [m.text() for m in iface.messageBar().items()]
+    controler(
+        "fichiers lâchés sur le panneau : QGIS n'en a fait ni couche ni message",
+        len(QgsProject.instance().mapLayers()) == contexte["couches_avant_depot"]
+        and not any("notes.txt" in m for m in messages),
+        (len(QgsProject.instance().mapLayers()), messages),
+    )
     libelles = [b.text() for b in boutons("") if b.isVisible()]
     controler(
         "sites KO : envoi sous la liste, avec rechargement du fichier",
@@ -460,6 +539,15 @@ def attente() -> None:
         "analyse réelle en cours avec avancement",
         parcours().analyse_en_cours and total == 28 and 0 < traites < 28,
         (traites, total),
+    )
+    # Lâché en pleine analyse : le panneau le garde pour lui (QGIS n'en fait pas une table) sans changer de fichier
+    en_cours = parcours().fichier
+    logo = next(e for e in dock().findChildren(QLabel) if e.accessibleName() == "Mutafriches")
+    accepte = deposer(logo, FICHIER_CNIG_ERREURS)
+    controler(
+        "fichier lâché pendant l'analyse : sans effet sur l'analyse en cours",
+        accepte and parcours().fichier == en_cours and parcours().analyse_en_cours,
+        (accepte, parcours().fichier),
     )
     capture("06-analyse-en-cours")
 

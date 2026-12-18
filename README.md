@@ -38,10 +38,15 @@ réinstallée comprise ; un simple redémarrage de QGIS ne rouvre rien.
    déclarer sa structure (nom, type, domaine, prénom,
    nom et e-mail, obligatoires, une fois), avec une case décochée par défaut, elle aussi
    obligatoire, pour accepter d'être contacté (retours d'expérience, évolutions du service). Une fois la structure
-   déclarée, ces informations ne sont plus modifiables dans l'extension. Sur un projet
+   déclarée, ces informations ne sont plus modifiables dans l'extension. Le domaine est celui
+   du site internet de la structure, ou de ses adresses e-mail professionnelles (ce qui suit
+   le @), par exemple `ma-collectivite.fr` ; le « ? » du champ le rappelle et déconseille une
+   messagerie grand public. Sur un projet
    vide, un fond OpenStreetMap cadré sur la France est ajouté ; un projet qui a déjà des couches
    n'est pas modifié.
-2. Choisir un fichier CNIG Friches : CSV, classeur Excel (`.xlsx`) ou LibreOffice (`.ods`),
+2. Choisir un fichier CNIG Friches par le bouton « … », ou le glisser sur le panneau, où
+   qu'on le lâche (sur la carte, QGIS l'ouvrirait comme une simple table, sans l'analyser) :
+   CSV, classeur Excel (`.xlsx`) ou LibreOffice (`.ods`),
    GeoPackage ou GeoJSON (ADR-0008). Le CSV peut être séparé par des virgules,
    comme le standard, ou par des points-virgules, comme les exports QGIS et les tableurs en
    français ; le séparateur est lu sur la ligne d'en-tête, et un CSV enregistré par Excel

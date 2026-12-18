@@ -1,9 +1,10 @@
 """Composants réutilisables du panneau."""
 
 from collections.abc import Callable
+from pathlib import Path
 
-from qgis.PyQt.QtCore import QPoint, QRect, QSize, Qt
-from qgis.PyQt.QtGui import QCursor, QMouseEvent, QResizeEvent
+from qgis.PyQt.QtCore import QEvent, QMimeData, QObject, QPoint, QRect, QSize, Qt, pyqtSignal
+from qgis.PyQt.QtGui import QCursor, QDropEvent, QMouseEvent, QResizeEvent
 from qgis.PyQt.QtWidgets import (
     QCheckBox,
     QFrame,
@@ -31,6 +32,46 @@ def texte(contenu: str, nom: str = "", selectionnable: bool = False) -> QLabel:
     if selectionnable:
         label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     return label
+
+
+def fichier_local(donnees: QMimeData | None) -> str:
+    """Premier fichier local d'un glisser-déposer ; rien pour un dossier, un texte ou une couche de QGIS."""
+    if donnees is None or not donnees.hasUrls():
+        return ""
+    for adresse in donnees.urls():
+        chemin = adresse.toLocalFile()
+        if chemin and Path(chemin).is_file():
+            return chemin
+    return ""
+
+
+class DepotDeFichier(QObject):
+    """Rend une zone sensible au dépôt d'un fichier, n'importe où sur elle et ses enfants.
+
+    Filtre d'événements plutôt que sous-classe : la feuille de style ne peint le fond que d'un QWidget nu.
+    """
+
+    fichier_depose = pyqtSignal(str)
+
+    def __init__(self, zone: QWidget, ouverte: Callable[[], bool]) -> None:
+        super().__init__(zone)
+        self._ouverte = ouverte
+        zone.setAcceptDrops(True)
+        zone.installEventFilter(self)
+
+    def eventFilter(self, objet: QObject | None, evenement: QEvent | None) -> bool:
+        if not isinstance(evenement, QDropEvent):
+            return False
+        if evenement.type() not in (QEvent.Type.DragEnter, QEvent.Type.Drop):
+            return False
+        chemin = fichier_local(evenement.mimeData())
+        # Laissé de côté, l'événement remonte à la fenêtre de QGIS, qui garde son comportement habituel
+        if not chemin or not self._ouverte():
+            return False
+        evenement.acceptProposedAction()
+        if evenement.type() == QEvent.Type.Drop:
+            self.fichier_depose.emit(chemin)
+        return True
 
 
 class _LibelleDeCase(QLabel):
