@@ -65,7 +65,7 @@ est discuté et tranché avant d'être codé, puis coché ici.
   droite dans un panneau étroit (écran de portable).
   - Reste à faire : essai à la main sous Windows ; tutoriel web à aligner dans le dépôt
     Mutafriches (il dit encore de cliquer sur le bouton pour ouvrir le panneau).
-- **Glisser-déposer et nom de domaine** : fait sur la branche `feat/depot-et-domaine`.
+- **Glisser-déposer et nom de domaine** : fusionné (PR 32).
   - Glisser-déposer, tranché le 2026-12-17 puis le 2026-12-18 : le champ vide annonce « Glissez
     votre fichier ici » et son aide le dit. Constat dans QGIS : un fichier lâché à côté du champ
     partait chez QGIS, qui l'ajoutait au projet comme simple table, sans message. D'où le second
@@ -77,3 +77,5 @@ est discuté et tranché avant d'être codé, puis coché ici.
   - Reste à faire : vrai glisser à la souris depuis le Finder et l'Explorateur de fichiers
     (les tests envoient les événements Qt) ; tutoriel web à aligner dans le dépôt Mutafriches
     (glisser-déposer à l'étape du fichier, domaine à l'accueil).
+- **Version 0.6.0** (2026-12-18) : première release à porter les points cochés ci-dessus (PR 26 à
+  32). Les points restants du plan iront dans les versions suivantes.
