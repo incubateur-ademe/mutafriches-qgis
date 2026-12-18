@@ -30,7 +30,10 @@ class Utilisateur:
             erreurs["structure"] = "Indiquez le nom de votre structure."
         if self.type_structure not in TYPES_STRUCTURE:
             erreurs["type_structure"] = "Choisissez un type de structure."
-        if not hote_de_domaine(self.domaine):
+        # Plus précis que le formulaire web : une adresse e-mail entière est ici l'erreur la plus probable
+        if "@" in self.domaine:
+            erreurs["domaine"] = "Indiquez seulement ce qui suit le @, par exemple ma-collectivite.fr."
+        elif not hote_de_domaine(self.domaine):
             erreurs["domaine"] = (
                 "Indiquez un nom de domaine complet, avec son extension, par exemple ma-collectivite.fr."
             )

@@ -203,7 +203,13 @@ INTRO_ACCUEIL = (
 LIBELLE_STRUCTURE = "Nom de votre structure"
 LIBELLE_TYPE_STRUCTURE = "Type de structure"
 LIBELLE_DOMAINE = "Domaine de votre structure"
-AIDE_DOMAINE = "Par exemple ma-collectivite.fr"
+# Diverge de LIBELLE_DOMAINE[QGIS] (apps/ui), affiché par aucune page du site : les testeurs ne savaient pas quoi prendre
+AIDE_DOMAINE = "Celui de son site internet ou de vos e-mails professionnels, par exemple ma-collectivite.fr"
+INFOBULLE_DOMAINE = (
+    "Il identifie votre structure auprès de Mutafriches. Prenez l'adresse de son site internet, ou ce qui "
+    "suit le @ de vos adresses e-mail professionnelles. Évitez une messagerie grand public (gmail.com, "
+    "orange.fr…) : vos analyses seraient mêlées à celles d'autres personnes."
+)
 LIBELLE_PRENOM = "Votre prénom"
 LIBELLE_NOM = "Votre nom"
 LIBELLE_MAIL = "Adresse e-mail de contact"

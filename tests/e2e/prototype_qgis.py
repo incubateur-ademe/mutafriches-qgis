@@ -239,6 +239,27 @@ def accueil() -> None:
         visibles,
     )
     capture("01b-accueil-erreur")
+    from mutafriches.ui import contenus
+    from mutafriches.ui.widgets import BoutonAide
+
+    aides = [b.accessibleDescription() for b in page.contenu.findChildren(BoutonAide) if b.isVisible()]
+    indications = [e.text() for e in page.contenu.findChildren(QLabel) if e.isVisible()]
+    controler(
+        "domaine : indication sous le libellé et infobulle qui disent quoi prendre",
+        aides == [contenus.INFOBULLE_DOMAINE] and contenus.AIDE_DOMAINE in indications,
+        aides,
+    )
+    page.domaine.setText("sig@cc-montereau.fr")
+    cliquer("Suivant")
+    QApplication.processEvents()
+    controler(
+        "adresse e-mail saisie comme domaine : le message dit de garder ce qui suit le @",
+        parcours().etape == 0
+        and page.erreurs["domaine"].isVisible()
+        and "ce qui suit le @" in page.erreurs["domaine"].text(),
+        page.erreurs["domaine"].text(),
+    )
+    capture("01c-domaine-adresse-e-mail")
     page.prenom.setText("Camille")
     page.nom.setText("Martin")
     page.structure.setText("CC du Pays de Montereau")

@@ -65,7 +65,9 @@ class PageAccueil(Page):
         self.type_structure.setMinimumContentsLength(12)
         self.type_structure.view().setMinimumWidth(self.type_structure.view().sizeHintForColumn(0) + 24)
         self._ajouter("type_structure", contenus.LIBELLE_TYPE_STRUCTURE, self.type_structure)
-        self.domaine = self._champ("domaine", contenus.LIBELLE_DOMAINE, contenus.AIDE_DOMAINE)
+        self.domaine = self._champ(
+            "domaine", contenus.LIBELLE_DOMAINE, contenus.AIDE_DOMAINE, infobulle=contenus.INFOBULLE_DOMAINE
+        )
         # Prénom et nom côte à côte : deux champs courts, une ligne de moins dans un panneau étroit
         identite = QHBoxLayout()
         identite.setSpacing(8)
@@ -99,22 +101,36 @@ class PageAccueil(Page):
         )
         self.corps.addStretch(1)
 
-    def _champ(self, cle: str, libelle: str, aide: str = "", ligne: QHBoxLayout | None = None) -> QLineEdit:
+    def _champ(
+        self, cle: str, libelle: str, aide: str = "", ligne: QHBoxLayout | None = None, infobulle: str = ""
+    ) -> QLineEdit:
         champ = QLineEdit()
-        self._ajouter(cle, libelle, champ, aide, ligne)
+        self._ajouter(cle, libelle, champ, aide, ligne, infobulle)
         champ.returnPressed.connect(self._valider)
         return champ
 
     def _ajouter(
-        self, cle: str, libelle: str, champ: QWidget, aide: str = "", ligne: QHBoxLayout | None = None
+        self,
+        cle: str,
+        libelle: str,
+        champ: QWidget,
+        aide: str = "",
+        ligne: QHBoxLayout | None = None,
+        infobulle: str = "",
     ) -> None:
-        etiquette = texte(libelle)
-        etiquette.setStyleSheet("font-weight: bold;")
-        champ.setAccessibleName(libelle)
-        etiquette.setBuddy(champ)
         colonne = QVBoxLayout()
         colonne.setSpacing(4)
-        colonne.addWidget(etiquette)
+        champ.setAccessibleName(libelle)
+        if infobulle:
+            # Le libellé de l'en-tête reste associé au champ, son « ? » à côté
+            entete = entete_champ(libelle, infobulle, aide_accolee=True)
+            etiquette = entete.findChild(QLabel)
+            colonne.addWidget(entete)
+        else:
+            etiquette = texte(libelle)
+            etiquette.setStyleSheet("font-weight: bold;")
+            colonne.addWidget(etiquette)
+        etiquette.setBuddy(champ)
         if aide:
             colonne.addWidget(texte(aide, "mfAide"))
         colonne.addWidget(champ)
